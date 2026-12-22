@@ -1,0 +1,686 @@
+--!strict
+-- The windows: Play, Shop, Collection, Quests, Daily gift, Ranks, Settings. Only one is open at a time.
+local Art = require(script.Parent.Art)
+local Catalog = require(script.Parent.Catalog)
+local FX = require(script.Parent.FX)
+local Kit = require(script.Parent.Kit)
+local Models = require(script.Parent.Models)
+local State = require(script.Parent.State)
+local Theme = require(script.Parent.Theme)
+
+local Windows = {}
+local make = Kit.make
+local hex = Color3.fromHex
+local WHITE = Color3.new(1, 1, 1)
+
+type Pane = { frame: ScrollingFrame, cards: { GuiObject }, tab: TextButton?, tabFill: Frame? }
+type Window = { id: string, root: Frame, body: Frame, panes: { [string]: Pane }, order: { string }, shown: string, onOpen: (() -> ())? }
+local windows: { [string]: Window } = {}
+local open: Window?
+local gui: ScreenGui
+local center: Frame
+local shade: TextButton
+local burst: ImageLabel
+local toasts: Frame
+Windows.OnPlay = nil :: ((number) -> ())?
+
+function Windows.commas(n: number): string
+	local s = tostring(n)
+	while true do
+		local new, count = string.gsub(s, "^(%d+)(%d%d%d)", "%1,%2")
+		s = new
+		if count == 0 then
+			return s
+		end
+	end
+end
+local commas = Windows.commas
+
+-- Small messages at the top ------------------------------------------------------
+function Windows.toast(text: string, icon: string, color: Color3?)
+	local width = #text * 12 + 74
+	local slot = make("Frame", { Size = UDim2.fromOffset(width, 50), BackgroundTransparency = 1, LayoutOrder = math.floor(os.clock() * 100) % 1000000 }, toasts)
+	local note = make("Frame", { Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = color or Theme.Slate, ZIndex = 40 }, slot)
+	Kit.corner(note, 12)
+	Kit.stroke(note, 4)
+	Kit.icon(note, icon, 38, UDim2.new(0, 28, 0.5, 0), nil, 42)
+	Kit.text(note, text, 12, { Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(50, 1), ZIndex = 42 })
+	FX.popIn(note, 0)
+	task.delay(2.4, function()
+		FX.tween(FX.scaleOf(note), 0.2, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		task.wait(0.25)
+		slot:Destroy()
+	end)
+end
+
+-- Stars that fly out of a button: buying, claiming, equipping something new
+function Windows.sparkle(from: GuiObject, iconName: string, count: number)
+	if FX.ReduceMotion then
+		return
+	end
+	local at = from.AbsolutePosition + from.AbsoluteSize / 2 - gui.AbsolutePosition
+	for i = 1, count do
+		local star = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(at.X, at.Y), Size = UDim2.fromOffset(12, 12), ZIndex = 60 }, gui)
+		if i % 3 == 0 then
+			Art.texture(star, "glint")
+		else
+			Art.icon(star, iconName)
+		end
+		local angle = i / count * math.pi * 2 + math.random() * 0.4
+		local reach = (70 + math.random() * 60) * Kit.Scale
+		local size = (24 + math.random() * 18) * Kit.Scale
+		FX.tween(star, 0.45, { Position = UDim2.fromOffset(at.X + math.cos(angle) * reach, at.Y + math.sin(angle) * reach), Size = UDim2.fromOffset(size, size), Rotation = math.random(-90, 90) })
+		FX.tween(star, 0.3, { ImageTransparency = 1, Size = UDim2.fromOffset(4, 4) }, nil, Enum.EasingDirection.In, 0.42)
+		task.delay(0.8, function()
+			star:Destroy()
+		end)
+	end
+end
+
+-- Opening and closing --------------------------------------------------------------
+local function showPane(window: Window, name: string)
+	window.shown = name
+	for key, pane in window.panes do
+		local on = key == name
+		pane.frame.Visible = on
+		if pane.tabFill then
+			pane.tabFill.Visible = on
+		end
+		if on then
+			pane.frame.CanvasPosition = Vector2.zero
+			for i, card in pane.cards do
+				FX.popIn(card, i)
+			end
+		end
+	end
+end
+
+function Windows.close()
+	local window = open
+	if not window then
+		return
+	end
+	open = nil
+	FX.setActive(window.id, false)
+	FX.tween(shade, 0.18, { BackgroundTransparency = 1 })
+	FX.tween(FX.scaleOf(window.root), 0.15, { Scale = 0.82 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.delay(if FX.ReduceMotion then 0 else 0.15, function()
+		if open ~= window then
+			window.root.Visible = false
+		end
+		if not open then
+			shade.Visible = false
+		end
+	end)
+end
+
+function Windows.open(id: string, pane: string?)
+	local window = windows[id]
+	if not window or open == window then
+		if window and pane then
+			showPane(window, pane)
+		end
+		return
+	end
+	if open then
+		FX.setActive(open.id, false)
+		open.root.Visible = false
+	end
+	open = window
+	FX.setActive(id, true)
+	if window.onOpen then
+		window.onOpen()
+	end
+	shade.Visible = true
+	FX.tween(shade, 0.2, { BackgroundTransparency = 0.42 })
+	window.root.Visible = true
+	local scale = FX.scaleOf(window.root)
+	scale.Scale = 0.5
+	window.root.Rotation = -3
+	FX.tween(scale, 0.38, { Scale = 1 }, Enum.EasingStyle.Back)
+	FX.tween(window.root, 0.38, { Rotation = 0 }, Enum.EasingStyle.Back)
+	-- Rainbow moment: rays burst out behind the window and its edge glows once, then everything is calm
+	if not FX.ReduceMotion then
+		burst.Size = UDim2.fromOffset(420, 420)
+		burst.ImageTransparency = 0.25
+		burst.Rotation = 0
+		FX.tween(burst, 0.75, { Size = UDim2.fromOffset(1500, 1500), Rotation = 40 })
+		FX.tween(burst, 0.6, { ImageTransparency = 1 }, nil, Enum.EasingDirection.In, 0.2)
+		local halo = window.root:FindFirstChild("Halo") :: ImageLabel
+		halo.ImageTransparency = 0.1
+		FX.tween(halo, 1.1, { ImageTransparency = 0.72 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.35)
+	end
+	showPane(window, pane or window.order[1])
+end
+
+function Windows.toggle(id: string)
+	if open and open.id == id then
+		Windows.close()
+	else
+		Windows.open(id)
+	end
+end
+
+function Windows.isOpen(): boolean
+	return open ~= nil
+end
+
+-- Window frame ------------------------------------------------------------------------
+local function window(id: string, title: string, iconName: string, a: Color3, b: Color3, tabs: { { any } }?): Window
+	local root = make("Frame", { Name = id, Size = UDim2.fromOffset(900, 590), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, center)
+	local halo = Kit.glow(root, WHITE, 34, 0.72, 1)
+	halo.Name = "Halo"
+	FX.rainbow(id, make("UIGradient", {}, halo))
+	local drop = make("Frame", { Name = "Drop", Size = UDim2.new(1, 10, 1, 10), Position = UDim2.fromOffset(-5, 4), BackgroundColor3 = Theme.Ink, ZIndex = 2 }, root)
+	Kit.corner(drop, 18)
+	local panel = make("Frame", { Name = "Panel", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Slate, Active = true, ZIndex = 3 }, root)
+	Kit.corner(panel, 14)
+	Kit.stroke(panel, 5)
+	Kit.tile(panel, "weld", 26, 0.95, 14, 1)
+
+	local header = make("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 82), BackgroundColor3 = WHITE, ZIndex = 3 }, panel)
+	Kit.corner(header, 14)
+	Kit.stroke(header, 5)
+	Kit.gradient(header, a, b)
+	Kit.tile(header, "stud", 27, 0.3, 14, 1)
+	Kit.shine(header, 14, 2)
+	Kit.gleam(header, 14, id, 6)
+	local badge = Kit.icon(header, iconName, 112, UDim2.fromOffset(62, 26), nil, 9)
+	FX.loop(id, function(t)
+		local q = t % 3.4
+		badge.Rotation = -6 + (if q < 0.6 then math.sin(q * 21) * 9 * (1 - q / 0.6) else 0)
+	end)
+	Kit.title(header, title, 32, WHITE, a:Lerp(WHITE, 0.35), { Size = UDim2.new(1, -230, 0, 70), Position = UDim2.fromOffset(132, 5), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9 })
+	Kit.button(header, { size = Vector2.new(58, 60), position = UDim2.new(1, -14, 0, 10), anchor = Vector2.new(1, 0), color = "red", icon = "close", iconSize = 42, group = id, onClick = Windows.close }).Parent.ZIndex = 10
+
+	local top = if tabs then 134 else 100
+	local body = make("Frame", { Name = "Body", Position = UDim2.fromOffset(18, top), Size = UDim2.new(1, -36, 1, -top - 18), BackgroundColor3 = Theme.Well, ZIndex = 3 }, panel)
+	Kit.corner(body, 12)
+	Kit.stroke(body, 4)
+	local result: Window = { id = id, root = root, body = body, panes = {}, order = {}, shown = "", onOpen = nil }
+	local x = 22
+	for _, tab in tabs or { { "main", "", "" } } do
+		local name, text, icon = tab[1], tab[2], tab[3]
+		local frame = make("ScrollingFrame", { Name = name, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), BackgroundTransparency = 1, Visible = false,
+			ScrollBarThickness = 8, ScrollBarImageColor3 = hex("5a6080"), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 4 }, body)
+		make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14), PaddingRight = UDim.new(0, 16) }, frame)
+		local pane: Pane = { frame = frame, cards = {}, tab = nil, tabFill = nil }
+		if tabs then
+			local width = #text * 12 + 58
+			local button = make("TextButton", { Name = "Tab " .. text, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(width, 48), Position = UDim2.fromOffset(x, 94), BackgroundColor3 = Theme.Row, ZIndex = 2 }, panel)
+			Kit.corner(button, 10)
+			Kit.stroke(button, 4)
+			local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, Visible = false, ZIndex = 2 }, button)
+			Kit.corner(fill, 10)
+			Kit.gradient(fill, a, b)
+			Kit.tile(fill, "halftone", 16, 0.7, 10, 2)
+			Kit.icon(button, icon, 28, UDim2.fromOffset(24, 20))
+			Kit.text(button, text, 12, { Size = UDim2.new(1, -44, 0, 40), Position = UDim2.fromOffset(40, 1) })
+			button.Activated:Connect(function()
+				showPane(result, name)
+			end)
+			pane.tab, pane.tabFill = button, fill
+			x += width + 10
+		end
+		result.panes[name] = pane
+		table.insert(result.order, name)
+	end
+	windows[id] = result
+	return result
+end
+
+local function grid(pane: Pane, cell: Vector2, gap: number)
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(cell.X, cell.Y), CellPadding = UDim2.fromOffset(gap, gap), SortOrder = Enum.SortOrder.LayoutOrder }, pane.frame)
+end
+
+-- Items ---------------------------------------------------------------------------------
+local function preview(parent: Instance, kind: string, item: any, size: UDim2, position: UDim2, group: string, turn: number): (() -> ())?
+	if item.icon then
+		Kit.icon(parent, item.icon, size.Y.Offset, position)
+		return nil
+	end
+	local model, yaw = nil, 0
+	if kind == "Rifles" then
+		model = Models.rifle(item.colors)
+		yaw = -14
+	elseif kind == "Players" then
+		model = Models.player(item.colors)
+		yaw = 200
+	else
+		model = Models.bullet()
+		yaw = -25
+	end
+	local _, stop = Models.show(parent, model, size, position, group, turn, yaw)
+	return stop
+end
+
+local function itemColors(item: any): (Color3, Color3)
+	local c = Theme.Rarity[item.rarity]
+	return c[1]:Lerp(c[2], 0.25), c[2]
+end
+
+local function buyCard(pane: Pane, kind: string, item: any, order: number, group: string, slotSize: UDim2?, slotPosition: UDim2?)
+	local a, b = itemColors(item)
+	local card, face = Kit.card(pane.frame, a, b, order, slotSize, slotPosition)
+	table.insert(pane.cards, card)
+	if item.rarity == "Legendary" or item.rarity == "Mythic" then
+		Kit.gleam(face, 12, group, 4.4)
+	end
+	preview(face, kind, item, UDim2.fromOffset(176, 82), UDim2.new(0.5, 0, 0, 50), group, 0)
+	Kit.text(face, item.name, 12, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 95) })
+	Kit.rarity(face, item.rarity, UDim2.new(0.5, 0, 0, 117), nil, group)
+	local bottom = UDim2.new(0.5, 0, 1, -8)
+	local buy = Kit.button(face, { size = Vector2.new(150, 42), position = bottom, anchor = Vector2.new(0.5, 1), color = "green", icon = if item.gems then "gem" else "coin", text = commas(item.gems or item.price), textSize = 12, iconSize = 28, group = group, onClick = function(button)
+		if State.buy(item) then
+			Windows.sparkle(button, "star", 14)
+			Windows.toast("NEW: " .. item.name, "check", hex("1d6b2a"))
+		else
+			FX.shake(button.Parent :: GuiObject)
+			Windows.toast(if item.gems then "NOT ENOUGH GEMS" else "NOT ENOUGH COINS", if item.gems then "gem" else "coin", hex("8a1730"))
+		end
+	end })
+	local owned = Kit.text(face, "OWNED", 13, { Size = UDim2.new(1, 0, 0, 42), Position = UDim2.new(0, 0, 1, -50) })
+	local function refresh()
+		local has = State.Owned[item.id] == true;
+		(buy.Parent :: GuiObject).Visible = not has
+		owned.Visible = has
+	end
+	State.Changed:Connect(refresh)
+	refresh()
+end
+
+local function find(kind: string, id: string): any
+	for _, item in (Catalog :: any)[kind] do
+		if item.id == id then
+			return item
+		end
+	end
+	return nil
+end
+Windows.find = find
+
+local function soon()
+	Windows.toast("COMING SOON", "robux")
+end
+
+local function buildShop()
+	local w = window("Shop", "SHOP", "shop", hex("ffe14d"), hex("ff6a00"), { { "featured", "FEATURED", "star" }, { "rifles", "RIFLES", "target" }, { "bullets", "BULLETS", "rocket" }, { "coins", "COINS", "coin" } })
+	local pane = w.panes.featured
+	local card, banner = Kit.card(pane.frame, hex("ffb800"), hex("ff3b6b"), 0, UDim2.fromOffset(823, 154))
+	table.insert(pane.cards, card)
+	local rain = make("CanvasGroup", { Name = "Falling", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 0.45, ZIndex = 4 }, banner)
+	Kit.corner(rain, 12)
+	for i = 1, 9 do
+		local drop = Kit.icon(rain, ({ "coin", "gem", "star" })[i % 3 + 1], 26 + i % 3 * 6, UDim2.fromScale((i - 0.5) / 9, 0))
+		local speed, offset, spin = 0.13 + (i * 37 % 10) * 0.008, (i * 53 % 17) / 17, if i % 2 == 0 then 50 else -50
+		FX.loop("Shop", function(t)
+			drop.Position = UDim2.fromScale((i - 0.5) / 9, (t * speed + offset) % 1 * 1.5 - 0.25)
+			drop.Rotation = t * spin % 360
+		end)
+	end
+	local rays = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(136, 77), Size = UDim2.fromOffset(200, 200), ImageTransparency = 0.45, ZIndex = 4 }, banner)
+	Art.texture(rays, "rays")
+	FX.loop("Shop", function(t)
+		rays.Rotation = t * 18 % 360
+	end)
+	Models.show(banner, Models.rifle(find("Rifles", "lava").colors), UDim2.fromOffset(250, 130), UDim2.fromOffset(136, 77), "Shop", 0, -14)
+	Kit.title(banner, "STARTER PACK", 26, WHITE, hex("ffe066"), { Size = UDim2.fromOffset(350, 40), Position = UDim2.fromOffset(276, 26), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7 })
+	Kit.text(banner, "LAVA LINE rifle  +  3,000 coins  +  100 gems", 19, { FontFace = Theme.Body, Size = UDim2.fromOffset(380, 30), Position = UDim2.fromOffset(276, 82), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7 })
+	Kit.button(banner, { size = Vector2.new(142, 62), position = UDim2.new(1, -18, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "green", icon = "robux", text = "99", textSize = 20, iconSize = 38, group = "Shop", gleam = true, onClick = soon })
+	Kit.text(pane.frame, "TODAY'S PICKS", 14, { Size = UDim2.fromOffset(300, 20), Position = UDim2.fromOffset(2, 176), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.Yellow })
+	for i, pick in { { "Rifles", "frost" }, { "Bullets", "banana" }, { "Bullets", "bolt" }, { "Rifles", "gold" } } do
+		buyCard(pane, pick[1], find(pick[1], pick[2]), i, "Shop", UDim2.fromOffset(194, 190), UDim2.fromOffset((i - 1) * 209, 206))
+	end
+	for name, kind in { rifles = "Rifles", bullets = "Bullets" } do
+		grid(w.panes[name], Vector2.new(194, 190), 15)
+		for i, item in (Catalog :: any)[kind] do
+			buyCard(w.panes[name], kind, item, i, "Shop")
+		end
+	end
+	grid(w.panes.coins, Vector2.new(194, 190), 15)
+	for row, list in { Catalog.Coins, Catalog.Gems } do
+		for i, offer in list :: { any } do
+			local coins = row == 1
+			local slot, face = Kit.card(w.panes.coins.frame, hex(if coins then "ffe14d" else "7ce0ff"), hex(if coins then "ff8a00" else "1d5fe0"), row * 10 + i)
+			table.insert(w.panes.coins.cards, slot)
+			Kit.icon(face, if coins then "coin" else "gem", 62 + i * 6, UDim2.new(0.5, 0, 0, 56))
+			Kit.text(face, commas(offer.amount), 17, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 107) })
+			Kit.button(face, { size = Vector2.new(150, 42), position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1), color = "green", icon = "robux", text = tostring(offer.robux), textSize = 13, iconSize = 28, group = "Shop", onClick = soon })
+			if offer.tag then
+				local tag = make("Frame", { Name = "Tag", Size = UDim2.fromOffset(#offer.tag * 9 + 16, 22), Position = UDim2.fromOffset(-6, 6), Rotation = -5, BackgroundColor3 = hex("ff2e48"), ZIndex = 8 }, face)
+				Kit.corner(tag, 6)
+				Kit.stroke(tag, 3)
+				Kit.text(tag, offer.tag, 9, { ZIndex = 9 })
+			end
+		end
+	end
+end
+
+local function buildCollection()
+	local w = window("Collection", "COLLECTION", "collection", hex("d68bff"), hex("7c22d6"), { { "Rifles", "RIFLES", "target" }, { "Bullets", "BULLETS", "rocket" }, { "Players", "SKINS", "player" } })
+	-- Right side: the chosen item, turning slowly
+	local detail = Kit.panel(w.body, UDim2.new(0, 238, 1, -24), UDim2.new(1, -250, 0, 12), 12, Theme.Slate, "weld")
+	detail.ZIndex = 6
+	local stage = make("Frame", { Name = "Stage", Size = UDim2.new(1, -24, 0, 190), Position = UDim2.fromOffset(12, 12), BackgroundColor3 = WHITE, ZIndex = 4 }, detail)
+	Kit.corner(stage, 12)
+	Kit.stroke(stage, 4)
+	local stageFill = Kit.gradient(stage, WHITE, WHITE)
+	Kit.tile(stage, "halftone", 18, 0.8, 12, 4)
+	local rays = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(190, 190), ImageTransparency = 0.4, ZIndex = 4 }, stage)
+	Art.texture(rays, "rays")
+	FX.loop("Collection", function(t)
+		rays.Rotation = t * 16 % 360
+	end)
+	local holder = make("Frame", { Name = "Item", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5 }, stage)
+	local name = Kit.text(detail, "", 14, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 216) })
+	local tagHolder = make("Frame", { Name = "TagHolder", Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 246), BackgroundTransparency = 1, ZIndex = 5 }, detail)
+	local buttons: { [string]: GuiObject } = {}
+	local selected: { [string]: string } = table.clone(State.Equipped)
+	local stop: (() -> ())? = nil
+	local refreshDetail: () -> ()
+	local function action(key: string, text: string, color: string, iconName: string, click: (GuiButton) -> ())
+		buttons[key] = Kit.button(detail, { size = Vector2.new(200, 56), position = UDim2.new(0.5, 0, 1, -14), anchor = Vector2.new(0.5, 1), color = color, icon = iconName, text = text, textSize = 14, iconSize = 32, group = "Collection", onClick = click }).Parent :: GuiObject
+	end
+	action("equip", "EQUIP", "green", "check", function(button)
+		local kind = w.shown
+		State.Equipped[kind] = selected[kind]
+		Windows.sparkle(button, "star", 12)
+		State.fire()
+	end)
+	action("on", "EQUIPPED", "grey", "check", function() end)
+	action("shop", "GET IT", "gold", "shop", function()
+		Windows.open("Shop", if w.shown == "Bullets" then "bullets" else "rifles")
+	end)
+	local shownItem = ""
+	refreshDetail = function()
+		local kind = w.shown
+		local item = find(kind, selected[kind] or "")
+		if not item then
+			return
+		end
+		if shownItem ~= item.id then
+			shownItem = item.id
+			if stop then
+				stop()
+			end
+			holder:ClearAllChildren()
+			local size = if kind == "Players" then UDim2.fromOffset(150, 176) elseif item.icon then UDim2.fromOffset(130, 130) else UDim2.fromOffset(206, 150)
+			stop = preview(holder, kind, item, size, UDim2.fromScale(0.5, 0.5), "Collection", 26)
+			local a, b = itemColors(item)
+			stageFill.Color = ColorSequence.new(a, b)
+			name.Text = item.name
+			tagHolder:ClearAllChildren()
+			Kit.rarity(tagHolder, item.rarity, UDim2.fromScale(0.5, 0))
+			FX.bump(stage)
+		end
+		local has, on = State.Owned[item.id] == true, State.Equipped[kind] == item.id
+		buttons.equip.Visible = has and not on
+		buttons.on.Visible = on
+		buttons.shop.Visible = not has
+	end
+	for kind, pane in w.panes do
+		pane.frame.Size = UDim2.new(1, -262, 1, -12)
+		grid(pane, Vector2.new(176, 150), 15)
+		pane.frame:GetPropertyChangedSignal("Visible"):Connect(function()
+			if pane.frame.Visible then
+				refreshDetail()
+			end
+		end)
+		for i, item in (Catalog :: any)[kind] do
+			local a, b = itemColors(item)
+			local card, face = Kit.card(pane.frame, a, b, i)
+			table.insert(pane.cards, card)
+			preview(face, kind, item, UDim2.fromOffset(150, 84), UDim2.new(0.5, 0, 0, 52), "Collection", 0)
+			Kit.text(face, item.name, 11, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 101) })
+			Kit.rarity(face, item.rarity, UDim2.new(0.5, 0, 0, 121))
+			local chosen = Kit.stroke(make("Frame", { Name = "Chosen", Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), BackgroundTransparency = 1, ZIndex = 8 }, face), 3, WHITE)
+			Kit.corner(chosen.Parent :: Instance, 9)
+			local tick = Kit.icon(face, "check", 36, UDim2.new(1, -12, 0, 12), nil, 9)
+			local lock = make("Frame", { Name = "Locked", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.45, ZIndex = 7 }, face)
+			Kit.corner(lock, 12)
+			Kit.icon(lock, "lock", 44, UDim2.new(0.5, 0, 0, 52), nil, 8)
+			local hit = make("TextButton", { Name = "Pick", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 }, face)
+			local function refresh()
+				lock.Visible = State.Owned[item.id] ~= true
+				tick.Visible = State.Equipped[kind] == item.id;
+				(chosen.Parent :: GuiObject).Visible = selected[kind] == item.id
+			end
+			hit.Activated:Connect(function()
+				selected[kind] = item.id
+				State.fire()
+			end)
+			State.Changed:Connect(refresh)
+			refresh()
+		end
+	end
+	State.Changed:Connect(function()
+		if open == w then
+			refreshDetail()
+		end
+	end)
+end
+
+local function reward(parent: Instance, coins: number?, gems: number?, y: number)
+	local list = {}
+	if coins then
+		table.insert(list, { "coin", commas(coins) })
+	end
+	if gems then
+		table.insert(list, { "gem", commas(gems) })
+	end
+	for i, entry in list do
+		local width = 34 + #entry[2] * 13
+		local x = if #list == 1 then 0 else (i - 1.5) * 150
+		Kit.icon(parent, entry[1], 32, UDim2.new(0.5, x - width / 2 + 14, 0, y))
+		Kit.text(parent, entry[2], 13, { Size = UDim2.fromOffset(#entry[2] * 13, 20), Position = UDim2.new(0.5, x - width / 2 + 34, 0, y - 9) })
+	end
+end
+
+local function buildQuests()
+	local w = window("Quests", "QUESTS", "quests", hex("8cff6b"), hex("1f9e2c"))
+	local pane = w.panes.main
+	for i, quest in Catalog.Quests :: { any } do
+		local slot = make("Frame", { Name = "Slot", Size = UDim2.fromOffset(823, 98), Position = UDim2.fromOffset(2, (i - 1) * 110), BackgroundTransparency = 1, ZIndex = 4 }, pane.frame)
+		local row = make("Frame", { Name = "Row", Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = if quest.have >= quest.need then hex("1f5a2b") else Theme.Row, ZIndex = 4 }, slot)
+		Kit.corner(row, 12)
+		Kit.stroke(row, 4)
+		Kit.tile(row, "halftone", 16, 0.9, 12, 4)
+		table.insert(pane.cards, row)
+		Kit.icon(row, quest.icon, 70, UDim2.new(0, 50, 0.5, 0))
+		Kit.text(row, quest.name, 15, { Size = UDim2.fromOffset(330, 22), Position = UDim2.fromOffset(100, 17), TextXAlignment = Enum.TextXAlignment.Left })
+		local green = Theme.Buttons.green
+		Kit.bar(row, UDim2.fromOffset(330, 24), UDim2.fromOffset(100, 54), green[1], green[2], quest.have / quest.need, commas(quest.have) .. " / " .. commas(quest.need))
+		Kit.icon(row, if quest.coins then "coin" else "gem", 46, UDim2.new(0, 498, 0.5, 0))
+		Kit.text(row, "+" .. (quest.coins or quest.gems), 16, { Size = UDim2.fromOffset(90, 24), Position = UDim2.new(0, 526, 0.5, -12), TextXAlignment = Enum.TextXAlignment.Left })
+		if quest.have >= quest.need then
+			Kit.button(row, { size = Vector2.new(150, 58), position = UDim2.new(1, -18, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "gold", text = "CLAIM", textSize = 17, group = "Quests", gleam = true, onClick = function(button)
+				(button.Parent :: GuiObject).Visible = false
+				Windows.sparkle(button, if quest.coins then "coin" else "gem", 16)
+				Kit.icon(row, "check", 58, UDim2.new(1, -92, 0.5, 0))
+				State.add(quest.coins, quest.gems)
+			end })
+		else
+			Kit.text(row, math.floor(quest.have / quest.need * 100) .. "%", 18, { Size = UDim2.fromOffset(150, 30), Position = UDim2.new(1, -168, 0.5, -15), TextColor3 = Theme.Mute })
+		end
+	end
+end
+
+local function buildDaily()
+	local w = window("Daily", "DAILY GIFT", "gift", hex("ff9bd6"), hex("d6127a"))
+	local pane = w.panes.main
+	for day, gift in Catalog.Daily :: { any } do
+		local column, line = (day - 1) % 4, (day - 1) // 4
+		local last = day == #Catalog.Daily
+		local taken, today = day < Catalog.Today, day == Catalog.Today
+		local a, b = hex("7a80a0"), hex("4a4f6c")
+		if today then
+			a, b = hex("ffe14d"), hex("ff8a00")
+		elseif last then
+			a, b = hex("e29bff"), hex("ff2e9a")
+		end
+		local card, face = Kit.card(pane.frame, a, b, day, UDim2.fromOffset(if last then 403 else 194, 206), UDim2.fromOffset(2 + column * 209, line * 222))
+		table.insert(pane.cards, card)
+		Kit.text(face, "DAY " .. day, 14, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 12) })
+		Kit.icon(face, if last then "chest" elseif gift.gems then "gem" else "coin", if last then 96 else 74, UDim2.new(0.5, 0, 0, 84))
+		reward(face, gift.coins, gift.gems, if today then 134 else 158)
+		if today then
+			Kit.button(face, { size = Vector2.new(150, 44), position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1), color = "green", text = "CLAIM", textSize = 14, group = "Daily", gleam = true, onClick = function(button)
+				(button.Parent :: GuiObject).Visible = false
+				Windows.sparkle(button, "coin", 16)
+				Kit.icon(face, "check", 60, UDim2.new(0.5, 0, 1, -32), nil, 9)
+				State.add(gift.coins, gift.gems)
+				Windows.toast("SEE YOU TOMORROW", "gift", hex("1d6b2a"))
+			end })
+		elseif taken then
+			local cover = make("Frame", { Name = "Taken", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.5, ZIndex = 8 }, face)
+			Kit.corner(cover, 12)
+			Kit.icon(cover, "check", 74, UDim2.fromScale(0.5, 0.42), nil, 9)
+		elseif last then
+			Kit.gleam(face, 12, "Daily", 4)
+		end
+	end
+end
+
+local function buildRanks()
+	local w = window("Ranks", "RANKS", "trophy", hex("6fd2ff"), hex("1d5fe0"))
+	local pane = w.panes.main
+	local wins, current = Catalog.Wins, 1
+	for i, rank in Catalog.Ranks :: { any } do
+		if wins >= rank.wins then
+			current = i
+		end
+	end
+	local nextRank = (Catalog.Ranks :: any)[current + 1]
+	for i, stat in Catalog.Stats :: { any } do
+		local card, face = Kit.card(pane.frame, hex("5ec8ff"), hex("1d5fe0"), i, UDim2.fromOffset(194, 104), UDim2.fromOffset(2 + (i - 1) * 209, 0))
+		table.insert(pane.cards, card)
+		Kit.text(face, stat[2], 26, { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 24) })
+		Kit.text(face, stat[1], 11, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 70) })
+	end
+	if nextRank then
+		Kit.text(pane.frame, "NEXT RANK: " .. nextRank.name, 14, { Size = UDim2.fromOffset(500, 20), Position = UDim2.fromOffset(4, 134), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.Yellow })
+		local from = (Catalog.Ranks :: any)[current].wins
+		Kit.bar(pane.frame, UDim2.fromOffset(819, 28), UDim2.fromOffset(4, 164), hex("ffe866"), hex("ff9a00"), (wins - from) / (nextRank.wins - from), wins .. " / " .. nextRank.wins .. " WINS")
+	end
+	for i, rank in Catalog.Ranks :: { any } do
+		local here = i == current
+		local a, b = hex("5a6080"), hex("3a3f58")
+		if here then
+			a, b = hex("ffe14d"), hex("ff8a00")
+		end
+		local card, face = Kit.card(pane.frame, a, b, 10 + i, UDim2.fromOffset(153, 212), UDim2.fromOffset(2 + (i - 1) * 167, 216))
+		table.insert(pane.cards, card)
+		Kit.icon(face, rank.icon, 92, UDim2.new(0.5, 0, 0, 72))
+		Kit.text(face, rank.name, 14, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 132) })
+		Kit.text(face, rank.wins .. " WINS", 11, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 160), TextColor3 = hex("e8ecf8") })
+		if here then
+			Kit.gleam(face, 12, "Ranks", 4)
+			Kit.text(face, "YOU", 12, { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 184) })
+		elseif i > current then
+			Kit.icon(face, "lock", 34, UDim2.new(1, -16, 0, 18), nil, 8)
+		end
+	end
+end
+
+local function buildSettings()
+	local w = window("Settings", "SETTINGS", "settings", hex("d6d9e6"), hex("6b7086"))
+	local pane = w.panes.main
+	local function row(i: number, iconName: string, text: string): Frame
+		local slot = make("Frame", { Name = "Slot", Size = UDim2.fromOffset(823, 76), Position = UDim2.fromOffset(2, (i - 1) * 88), BackgroundTransparency = 1, ZIndex = 4 }, pane.frame)
+		local frame = make("Frame", { Name = "Row", Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Theme.Row, ZIndex = 4 }, slot)
+		Kit.corner(frame, 12)
+		Kit.stroke(frame, 4)
+		table.insert(pane.cards, frame)
+		Kit.icon(frame, iconName, 54, UDim2.new(0, 44, 0.5, 0))
+		Kit.text(frame, text, 15, { Size = UDim2.new(0, 460, 1, 0), Position = UDim2.fromOffset(88, 1), TextXAlignment = Enum.TextXAlignment.Left })
+		return frame
+	end
+	local function switch(i: number, iconName: string, text: string, on: boolean, changed: (boolean) -> ())
+		local frame = row(i, iconName, text)
+		local toggle = make("TextButton", { Name = "Switch", Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(92, 46), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -20, 0.5, 0), ZIndex = 5 }, frame)
+		Kit.corner(toggle, 12)
+		Kit.stroke(toggle, 4)
+		local knob = make("Frame", { Name = "Knob", Size = UDim2.fromOffset(38, 38), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = WHITE, ZIndex = 6 }, toggle)
+		Kit.corner(knob, 9)
+		Kit.stroke(knob, 3)
+		Kit.tile(knob, "stud", 38, 0.2, 9, 6)
+		local function draw(time: number)
+			FX.tween(knob, time, { Position = UDim2.new(0, if on then 50 else 4, 0.5, 0) }, Enum.EasingStyle.Back)
+			FX.tween(toggle, time, { BackgroundColor3 = if on then hex("1fb52e") else hex("5b5f73") })
+		end
+		draw(0.01)
+		toggle.Activated:Connect(function()
+			on = not on
+			draw(0.22)
+			changed(on)
+		end)
+	end
+	local player = game:GetService("Players").LocalPlayer
+	switch(1, "music", "MUSIC", true, function(on) player:SetAttribute("Music", on) end)
+	switch(2, "sound", "SOUNDS", true, function(on) player:SetAttribute("Sounds", on) end)
+	switch(3, "bolt", "MOVING EFFECTS", true, function(on) FX.ReduceMotion = not on end)
+	local speed = row(4, "rocket", "BULLET STEERING")
+	local value = 5
+	local label = Kit.text(speed, "5", 20, { Size = UDim2.fromOffset(60, 40), Position = UDim2.new(1, -142, 0.5, -19) })
+	local function step(by: number)
+		value = math.clamp(value + by, 1, 10)
+		label.Text = tostring(value)
+		player:SetAttribute("Steering", value)
+		FX.bump(label)
+	end
+	Kit.button(speed, { size = Vector2.new(54, 52), position = UDim2.new(1, -20, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "blue", text = "+", textSize = 20, group = "Settings", onClick = function() step(1) end })
+	Kit.button(speed, { size = Vector2.new(54, 52), position = UDim2.new(1, -150, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "blue", text = "-", textSize = 20, group = "Settings", onClick = function() step(-1) end })
+end
+
+local function buildPlay(maps: { any })
+	local w = window("Play", "CHOOSE A MAP", "pin", hex("7cf0ff"), hex("0a84c9"))
+	local pane = w.panes.main
+	grid(pane, Vector2.new(194, 206), 15)
+	local icons = { ["Oil Rig"] = "fire", ["Hydro Dam"] = "house", ["Airport"] = "cloud", ["Rocket Base"] = "rocket", ["Rail Yard"] = "clock", ["Cargo Ship"] = "chest", ["Frost Valley"] = "star" }
+	local function card(order: number, name: string, tag: string, iconName: string, a: Color3, b: Color3, pick: () -> number, rainbow: boolean)
+		local slot, face = Kit.card(pane.frame, a, b, order)
+		table.insert(pane.cards, slot)
+		if rainbow then
+			local fill = face:FindFirstChildOfClass("UIGradient") :: UIGradient
+			fill.Rotation = 0
+			FX.rainbow("Play", fill)
+		end
+		Kit.icon(face, iconName, 86, UDim2.new(0.5, 0, 0, 58))
+		Kit.text(face, string.upper(name), 13, { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 108) })
+		Kit.text(face, tag, 15, { FontFace = Theme.Body, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 130) })
+		Kit.button(face, { size = Vector2.new(150, 44), position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1), color = if rainbow then "gold" else "green", text = "PLAY", textSize = 15, group = "Play", onClick = function()
+			Windows.close()
+			if Windows.OnPlay then
+				Windows.OnPlay(pick())
+			end
+		end })
+	end
+	card(0, "ANY MAP", "SURPRISE ME", "dice", WHITE, WHITE, function() return math.random(#maps) end, true)
+	for i, map in maps do
+		local looks = (Catalog.MapLooks :: any)[map.Name] or { hex("d6d9e6"), hex("6b7086"), "" }
+		card(i, map.Name, looks[3], (icons :: any)[map.Name] or "pin", looks[1], looks[2], function() return i end, false)
+	end
+end
+
+function Windows.build(screen: ScreenGui, maps: { any })
+	gui = screen
+	shade = make("TextButton", { Name = "Shade", Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 1, 200), Position = UDim2.fromOffset(0, -100), BackgroundColor3 = hex("060e1e"), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, screen)
+	shade.Activated:Connect(Windows.close)
+	center = Kit.area(screen, "Windows", Vector2.new(0.5, 0.5), Vector2.new(0, 14), Vector2.new(900, 590))
+	center.ZIndex = 30
+	burst = make("ImageLabel", { Name = "Burst", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(10, 10), ImageTransparency = 1, ZIndex = 1 }, center)
+	Art.texture(burst, "rays")
+	make("UIGradient", { Color = FX.rainbowAt(0), Rotation = 45 }, burst)
+	toasts = Kit.area(screen, "Toasts", Vector2.new(0.5, 0), Vector2.new(0, 96), Vector2.new(600, 200))
+	toasts.ZIndex = 50
+	make("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, toasts)
+	buildPlay(maps)
+	buildShop()
+	buildCollection()
+	buildQuests()
+	buildDaily()
+	buildRanks()
+	buildSettings()
+end
+
+return Windows

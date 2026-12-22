@@ -1,0 +1,9 @@
+# Built / local place files
+*.rbxl
+*.rbxlx
+
+# Roblox Studio lock files
+*.rbxl.lock
+*.rbxlx.lock
+
+sourcemap.json
