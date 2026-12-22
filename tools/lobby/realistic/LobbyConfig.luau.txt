@@ -1,0 +1,51 @@
+--!strict
+-- The lobby: rules for gathering, and where things are. The place itself comes from LobbyData (made by tools/lobby).
+local Data = require(script.Parent.LobbyData) :: any
+local Config = {}
+
+Config.Origin = Vector3.new(1400, 200, 1300) -- middle of the platform
+Config.PadRadius = 26
+Config.TileRadius = 7 -- the three voting circles on the platform
+Config.TileDistance = 14.5
+
+Config.MaxPlayers = 10
+Config.MinPlayers = 2
+Config.Countdown = 20
+Config.FullCountdown = 5
+Config.VoteMaps = { "Oil Rig", "Hydro Dam", "Airport", "Rocket Base", "Rail Yard" }
+
+-- Position and turn from the data. Turn 0 looks south (+Z), like the building fronts.
+function Config.place(p: { any }, turn: number?): CFrame
+	return CFrame.new(Config.Origin + Vector3.new(p[1], p[2], p[3])) * CFrame.Angles(0, math.rad(turn or p[4] or 0), 0)
+end
+
+-- Where players arrive: south end, looking at the platform
+Config.Spawn = CFrame.lookAt(Config.Origin + Vector3.new(0, 0.6, 168), Config.Origin + Vector3.new(0, 0.6, 0))
+
+-- Top of the stand, front of the thing towards you
+function Config.stands(kind: string): { CFrame }
+	local list = {}
+	for i, p in Data.Stands[kind] do
+		list[i] = Config.place(p, p[4] + 180)
+	end
+	return list
+end
+
+function Config.tile(i: number): CFrame
+	local a = math.rad((i - 2) * 120)
+	return CFrame.new(Config.Origin + Vector3.new(math.sin(a) * Config.TileDistance, 1.45, math.cos(a) * Config.TileDistance))
+end
+
+Config.Spots = Data.Spots :: { { any } }
+Config.Targets = {} :: { CFrame }
+for i, p in Data.Targets do
+	Config.Targets[i] = Config.place(p)
+end
+Config.RingRadius = 5
+Config.Rings = {} :: { CFrame }
+for i, p in Data.Rings do
+	Config.Rings[i] = Config.place(p)
+end
+Config.RangeDirection = Vector3.new(1, 0.04, 0)
+
+return Config

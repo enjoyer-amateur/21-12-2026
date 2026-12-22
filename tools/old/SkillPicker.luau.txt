@@ -1,0 +1,105 @@
+--!strict
+-- The list on the left: six bullet skills, what each one does and what it costs. Opens before every round, later with Q.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Skills = require(Shared:WaitForChild("Skills"))
+local Test = require(Shared:WaitForChild("Test"))
+local FX = require(script.Parent.FX)
+local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
+local Sounds = require(script.Parent.Parent:WaitForChild("Sounds"))
+local player = Players.LocalPlayer
+local make = Kit.make
+local Picker = {}
+Picker.Open = false
+
+local WIDE, ROW, STEP = 256, 68, 75
+local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six }
+local area: Frame
+local rows: { { scale: UIScale, edge: UIStroke, shade: Frame, check: Frame, slot: Frame } } = {}
+
+-- During the fight your choice is fixed (not while testing)
+function Picker.locked(): boolean
+	return not Test.On and player:GetAttribute("Map") ~= nil and player:GetAttribute("Armed") == "fire" and not player:GetAttribute("Out")
+end
+local function paint()
+	local mine = player:GetAttribute("Skill")
+	for i, s in Skills.List do
+		local on = s.id == mine
+		local r = rows[i]
+		r.edge.Color = if on then Color3.fromHex("5dff6b") else Theme.Ink
+		r.edge.Thickness = if on then 6 else 4
+		r.shade.BackgroundTransparency = if on then 1 else 0.62
+		r.check.Visible = on
+		if Picker.Open then
+			FX.tween(r.scale, 0.16, { Scale = if on then 1.04 else 1 }, Enum.EasingStyle.Back)
+		end
+	end
+end
+local function choose(i: number)
+	if Picker.locked() then
+		Sounds.play("no")
+		FX.shake(area)
+		return
+	end
+	if player:GetAttribute("Skill") ~= Skills.List[i].id then
+		(ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Pick") :: RemoteEvent):FireServer(Skills.List[i].id)
+	end
+	Sounds.play("pick")
+end
+
+function Picker.build(gui: ScreenGui, touch: boolean, key: (Instance, string, UDim2, Vector2?, number?) -> (Frame, number))
+	area = Kit.area(gui, "SkillPicker", Vector2.new(0, 0.5), Vector2.new(14, 14), Vector2.new(WIDE, STEP * 6 + 34))
+	area.Visible = false
+	Kit.text(area, "BULLET SKILL", 15, { Size = UDim2.new(1, 0, 0, 28), TextColor3 = Theme.Yellow })
+	for i, s in Skills.List do
+		local slot = make("Frame", { Name = s.id, BackgroundTransparency = 1, Size = UDim2.fromOffset(WIDE, ROW), Position = UDim2.fromOffset(0, 34 + (i - 1) * STEP), ZIndex = 3 }, area) :: Frame
+		local button = make("TextButton", { Name = "Button", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3 }, slot) :: TextButton
+		Kit.corner(button, 13)
+		local edge = Kit.stroke(button, 4)
+		Kit.gradient(button, s.a, s.b, 20)
+		Kit.tile(button, "halftone", 18, 0.78, 13, 3)
+		local shade = make("Frame", { Name = "Shade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Ink, ZIndex = 4 }, button) :: Frame
+		Kit.corner(shade, 13)
+		Kit.icon(button, s.icon, 54, UDim2.new(0, 36, 0.5, 0), nil, 6)
+		Kit.text(button, s.name, 14, { Size = UDim2.new(1, -72, 0, 22), Position = UDim2.fromOffset(70, 3), TextXAlignment = Enum.TextXAlignment.Left })
+		for line, text in { s.good, s.bad } do
+			Kit.text(button, (if line == 1 then "+ " else "- ") .. text, 15, { FontFace = Theme.Body, Size = UDim2.new(1, -72, 0, 17), Position = UDim2.fromOffset(70, 12 + line * 16), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if line == 1 then Color3.fromHex("d8ffd0") else Color3.fromHex("ffc9c4") })
+		end
+		if not touch then
+			key(button, tostring(i), UDim2.fromOffset(-8, -9), nil, 9)
+		end
+		local check = make("Frame", { Name = "Chosen", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -9), Size = UDim2.fromOffset(34, 34), BackgroundTransparency = 1, ZIndex = 9 }, button) :: Frame
+		Kit.icon(check, "check", 36, UDim2.fromScale(0.5, 0.5), nil, 9)
+		rows[i] = { scale = FX.scaleOf(slot), edge = edge, shade = shade, check = check, slot = slot }
+		button.Activated:Connect(function()
+			choose(i)
+		end)
+	end
+	player:GetAttributeChangedSignal("Skill"):Connect(paint)
+	UserInputService.InputBegan:Connect(function(input, used)
+		if Picker.Open and not used then
+			local i = table.find(KEYS, input.KeyCode)
+			if i then
+				choose(i)
+			end
+		end
+	end)
+	paint()
+end
+function Picker.show(on: boolean)
+	if on == Picker.Open then
+		return
+	end
+	Picker.Open = on
+	area.Visible = on
+	paint()
+	if on then
+		for i, r in rows do
+			FX.popIn(r.slot, i)
+		end
+	end
+end
+return Picker

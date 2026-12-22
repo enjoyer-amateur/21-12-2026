@@ -1,0 +1,386 @@
+--!strict
+-- Builds the lobby from parts when the server starts. Change it here, not in Studio.
+-- Bright and simple. No LEGO studs here, those are only for the HUD.
+local Config = require(script.Parent.LobbyConfig)
+local hex = Color3.fromHex
+local v3, cfn = Vector3.new, CFrame.new
+local BLOCK, CYL, BALL = Enum.PartType.Block, Enum.PartType.Cylinder, Enum.PartType.Ball
+local WHITE, INK, SAND, STONE = hex("f4f6fb"), hex("2b2e3b"), hex("e9dcc0"), hex("cfd5e2")
+local FONT = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
+local UP = CFrame.Angles(0, 0, math.pi / 2) -- turns a cylinder so it stands
+
+local Builder = {}
+
+local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?, name: string?): Part
+	local p = Instance.new("Part")
+	p.Name = name or "Brick"
+	p.Anchored = true
+	p.Shape = shape or BLOCK
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+-- Standing cylinder. y is the bottom.
+local function disc(parent: Instance, base: CFrame, x: number, y: number, z: number, radius: number, height: number, color: Color3, name: string?): Part
+	return part(parent, v3(height, radius * 2, radius * 2), base * cfn(x, y + height / 2, z) * UP, color, CYL, name)
+end
+-- Block. y is the bottom.
+local function block(parent: Instance, base: CFrame, x: number, y: number, z: number, w: number, h: number, d: number, color: Color3, name: string?): Part
+	return part(parent, v3(w, h, d), base * cfn(x, y + h / 2, z), color, BLOCK, name)
+end
+local function decoration(p: BasePart)
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+end
+-- pixels: detail of the text. Sections get bigger afterwards, so theirs is lower.
+local function sign(parent: Instance, base: CFrame, y: number, z: number, info: any, pixels: number?)
+	local width = #info.title * 1.9 + 9
+	block(parent, base, 0, y, z, width, 6, 1.6, info.dark, "SignBack")
+	local face = block(parent, base, 0, y + 0.5, z - 0.5, width - 1, 5, 1.4, info.color, "Sign")
+	block(parent, base, 0, y + 6, z, width - 3, 0.7, 1.2, WHITE, "SignTop")
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = pixels or 24 / Config.Size
+	gui.LightInfluence = 0.3
+	gui.Parent = face
+	local icon = Instance.new("ImageLabel")
+	icon.Name = "Icon"
+	icon:SetAttribute("Icon", info.icon) -- Lobby.client fills it
+	icon.BackgroundTransparency = 1
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.new(0, 16, 0.5, 0)
+	icon.Size = UDim2.fromOffset(104, 104)
+	icon.Parent = gui
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Position = UDim2.new(0, 122, 0.12, 8)
+	label.Size = UDim2.new(1, -136, 0.76, 0)
+	label.Text = info.title
+	label.FontFace = FONT
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 7
+	stroke.Parent = label
+end
+
+-- Open stall: floor, back wall, two pillars, striped roof, sign
+local function stall(parent: Instance, base: CFrame, info: any, width: number, depth: number)
+	block(parent, base, 0, 0, depth / 2 - 6, width, 0.4, depth, info.color:Lerp(WHITE, 0.55), "Floor")
+	block(parent, base, 0, 0, depth - 6, width, 15, 1.6, info.dark, "Back")
+	for i = 0, 4 do -- light bands, so the wall looks stacked from bricks
+		decoration(block(parent, base, 0, 1.4 + i * 2.8, depth - 6.9, width - 1, 1.3, 0.3, info.color:Lerp(info.dark, 0.35), "Band"))
+	end
+	for _, side in { -1, 1 } do
+		block(parent, base, side * (width / 2 - 1), 0, -5, 2, 15, 2, WHITE, "Pillar")
+		block(parent, base, side * (width / 2 - 1), 0, -5, 3, 1.6, 3, info.dark, "Foot")
+		block(parent, base, side * (width / 2 - 0.5), 0, depth / 2 - 6, 1, 5, depth, info.color, "Side")
+	end
+	local stripes = math.floor(width / 4)
+	for i = 1, stripes do
+		local x = (i - (stripes + 1) / 2) * (width / stripes)
+		local color = if i % 2 == 0 then WHITE else info.color
+		block(parent, base, x, 15, depth / 2 - 6.5, width / stripes, 1, depth + 1, color, "Roof")
+		local flap = disc(parent, base, x, 13.4, -6.6, width / stripes / 2, 1.6, color, "Flap")
+		decoration(flap)
+	end
+	sign(parent, base, 16, -5.5, info)
+end
+
+local function tree(parent: Instance, base: CFrame, height: number, leaf: Color3)
+	disc(parent, base, 0, 0, 0, 3.4, 1.4, STONE)
+	disc(parent, base, 0, 1.2, 0, 1, height, hex("8a5a35"), "Trunk")
+	for _, b in { { 0, 0, 0, 10 }, { 3, -0.8, 1.6, 7 }, { -2.6, -0.6, 2, 7.4 }, { 0.4, 1.6, -2.6, 6.6 } } do
+		local ball = part(parent, Vector3.one * b[4], base * cfn(b[1], height + 3 + b[2], b[3]), leaf:Lerp(WHITE, b[4] % 2 * 0.06), BALL, "Leaves")
+		ball.CanCollide = false
+		ball.CanQuery = false
+	end
+end
+
+local function bench(parent: Instance, base: CFrame, color: Color3)
+	block(parent, base, 0, 0, 0, 1.4, 1.6, 2, INK)
+	block(parent, base, -3.6, 0, 0, 1, 1.6, 2, INK)
+	block(parent, base, 3.6, 0, 0, 1, 1.6, 2, INK)
+	block(parent, base, 0, 1.6, 0, 9, 0.6, 2.6, color)
+	block(parent, base, 0, 2.2, 1.2, 9, 2, 0.5, color)
+end
+
+local function figure(parent: Instance, cf: CFrame, shirt: Color3, trousers: Color3)
+	local skin = hex("ffcf9f")
+	for _, s in { -1, 1 } do
+		block(parent, cf, s * 0.52, 0, 0, 0.98, 2, 1, trousers)
+		block(parent, cf, s * 1.5, 2, 0, 0.95, 2, 1, shirt)
+	end
+	block(parent, cf, 0, 2, 0, 2, 2, 1, shirt)
+	disc(parent, cf, 0, 4, 0, 0.65, 1.2, skin)
+end
+
+-- The seven sections ---------------------------------------------------------------
+local build: { [string]: (Model, CFrame, any) -> () } = {}
+
+build.Armory = function(m, base, info)
+	stall(m, base, info, 42, 24)
+	block(m, base, 0, 0.4, 11, 39, 1.6, 11, info.color:Lerp(WHITE, 0.25), "Step")
+	block(m, base, 0, 0.4, 4.7, 39, 0.8, 1.8, WHITE, "Step")
+	for i, stand in Config.stands("Rifles") do
+		local foot = if i > 4 then 2 else 0.4
+		local x = (1.5 - (i - 1) % 4) * 9.4
+		local z = if i > 4 then 10 else -1
+		block(m, base, x, foot, z, 6.6, 2, 2.6, info.dark, "Stand")
+		block(m, base, x, foot + 2, z, 7.2, 0.6, 3.2, WHITE, "StandTop")
+		local _ = stand
+	end
+end
+
+build.Lab = function(m, base, info)
+	stall(m, base, info, 42, 24)
+	block(m, base, 0, 0.4, 11, 39, 1.6, 11, info.color:Lerp(WHITE, 0.25), "Step")
+	block(m, base, 0, 0.4, 4.7, 39, 0.8, 1.8, WHITE, "Step")
+	for i = 1, 8 do
+		local foot = if i > 4 then 2 else 0.4
+		local x = (1.5 - (i - 1) % 4) * 9.4
+		local z = if i > 4 then 10 else -1
+		disc(m, base, x, foot, z, 2, 2, info.dark, "Stand")
+		disc(m, base, x, foot + 2, z, 2.6, 0.6, WHITE, "StandTop")
+	end
+	-- two big test tubes at the front
+	for _, side in { -1, 1 } do
+		local color = if side < 0 then hex("59e0ff") else hex("9cf06a")
+		disc(m, base, side * 25, 0, 0, 2.8, 1.4, INK)
+		disc(m, base, side * 25, 1.4, 0, 2, 6.5, color, "Liquid")
+		local glass = disc(m, base, side * 25, 1.4, 0, 2.3, 10, WHITE, "Glass")
+		glass.Transparency = 0.7
+		glass.Material = Enum.Material.Glass
+		disc(m, base, side * 25, 11.4, 0, 2.8, 1, INK)
+	end
+end
+
+build.Studio = function(m, base, info)
+	stall(m, base, info, 46, 22)
+	for i, stand in Config.stands("Players") do
+		local at = base:ToObjectSpace(stand).Position / Config.Size
+		disc(m, base, at.X, 0.4, at.Z, 2.7, 1.2, if i % 2 == 0 then WHITE else info.color, "Stand")
+		decoration(block(m, base, at.X, 1.5, 14.6, 5.4, 9.5, 0.4, info.color:Lerp(WHITE, if i % 2 == 0 then 0.75 else 0.45), "Backdrop"))
+	end
+	for _, side in { -1, 1 } do -- mirrors
+		local mirror = block(m, base, side * 26, 1, 0, 5, 9, 0.6, hex("dff3ff"), "Mirror")
+		mirror.Material = Enum.Material.Glass
+		mirror.Reflectance = 0.25
+		block(m, base, side * 26, 0, 0.5, 6.4, 11, 0.6, info.color, "Frame")
+	end
+end
+
+build.Daily = function(m, base, info)
+	-- a present as big as a house
+	block(m, base, 9, 0, 6, 12, 9, 12, info.color, "Gift")
+	block(m, base, 9, 9, 6, 13.4, 2.2, 13.4, info.color:Lerp(WHITE, 0.3), "Lid")
+	block(m, base, 9, 0, 6, 2.6, 11.4, 13.6, WHITE, "Ribbon")
+	block(m, base, 9, 0, 6, 13.6, 11.4, 2.6, WHITE, "Ribbon")
+	for _, s in { -1, 1 } do
+		part(m, v3(2, 5, 5), base * cfn(9 + s * 2.6, 13, 6) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(s * 0.5, 0, 0), WHITE, CYL, "Bow")
+	end
+	-- quest board
+	block(m, base, -11, 0, 5, 18, 12, 1, hex("8a5a35"), "Board")
+	block(m, base, -11, 0.8, 4.5, 16.4, 10.4, 0.6, hex("c98f57"), "Board")
+	for i, color in { hex("fff3b8"), hex("c8f5c0"), hex("cfe6ff") } do
+		local paper = block(m, base, -11 + (2 - i) * 5.2, 3 + i % 2, 4, 4.4, 6, 0.3, color, "Paper")
+		decoration(paper)
+		decoration(disc(m, base, -11 + (2 - i) * 5.2, 8.4 + i % 2, 3.9, 0.4, 0.5, hex("ff4a5e"), "Pin"))
+		for line = 1, 3 do
+			decoration(block(m, base, -11 + (2 - i) * 5.2, 3.8 + i % 2 + line * 1.2, 3.8, 3, 0.35, 0.2, hex("8a8fa3"), "Line"))
+		end
+	end
+	block(m, base, -18, 0, 14, 2, 17, 2, WHITE, "Pillar")
+	block(m, base, 18, 0, 14, 2, 17, 2, WHITE, "Pillar")
+	sign(m, base, 17, 14, info)
+end
+
+build.Ranks = function(m, base, info)
+	stall(m, base, info, 38, 22)
+	for _, step in { { 0, 5, hex("ffcf33") }, { 8.4, 3.4, hex("d7dde8") }, { -8.4, 2.4, hex("d98a4a") } } do
+		block(m, base, step[1] :: number, 0.4, 6, 8, step[2] :: number, 7, step[3] :: Color3, "Podium")
+	end
+	figure(m, base * cfn(0, 5.4, 6), hex("2f80f5"), INK)
+	figure(m, base * cfn(8.4, 3.8, 6), hex("ef4352"), INK)
+	figure(m, base * cfn(-8.4, 2.8, 6), hex("35bf58"), INK)
+end
+
+build.Bank = function(m, base, info)
+	stall(m, base, info, 40, 22)
+	-- round vault door
+	local face = CFrame.Angles(0, math.pi / 2, 0)
+	part(m, v3(1.6, 12.6, 12.6), base * cfn(0, 7.2, 14.4) * face, INK, CYL, "Vault")
+	part(m, v3(1.6, 11, 11), base * cfn(0, 7.2, 13.8) * face, STONE, CYL, "Vault")
+	part(m, v3(1.6, 4, 4), base * cfn(0, 7.2, 13) * face, hex("ffcf33"), CYL, "Wheel")
+	for i = 0, 2 do
+		part(m, v3(7.6, 0.7, 0.7), base * cfn(0, 7.2, 12) * CFrame.Angles(0, 0, i * math.pi / 3), hex("ffcf33"), BLOCK, "Spoke")
+	end
+	local gold = hex("ffc933")
+	for i, stack in { { 11, 4, 5 }, { 14.5, 6, 7 }, { 8, 7.5, 3 }, { 12, 8.5, 9 }, { 15.6, 1.6, 3 } } do
+		for n = 0, stack[3] - 1 do
+			disc(m, base, stack[1], 0.4 + n * 0.8, stack[2], 1.6, 0.74, gold:Lerp(hex("e08a00"), (n + i) % 2 * 0.35), "Coin")
+		end
+	end
+	for _, g in { { -11, 4, 5, 0.2 }, { -14, 7, 7, -0.15 }, { -8.4, 7, 4, 0.3 }, { -13.5, 2, 3, -0.3 } } do
+		local gem = part(m, v3(2.4, g[3], 2.4), base * cfn(g[1], g[3] / 2, g[2]) * CFrame.Angles(g[4], 0.6, g[4]), hex("59c8ff"), BLOCK, "Gem")
+		gem.Material = Enum.Material.Glass
+		gem.Transparency = 0.15
+	end
+end
+
+build.Range = function(m, base, info)
+	-- counter at the wall, then a long lane outside the plaza
+	for _, side in { -1, 1 } do
+		block(m, base, side * 12, 0, 12, 15, 3.4, 3, info.dark, "Counter")
+		block(m, base, side * 12, 3.4, 12, 16, 0.6, 4, WHITE, "CounterTop")
+		block(m, base, side * 20.5, 0, 12, 2.4, 17, 2.4, WHITE, "Pillar")
+		block(m, base, side * 21, 0, 70, 2, 14, 116, info.color:Lerp(WHITE, 0.15), "LaneWall")
+		for i = 0, 5 do
+			decoration(block(m, base, side * 19.9, 3, 24 + i * 19, 0.3, 3, 8, WHITE, "Mark"))
+		end
+	end
+	block(m, base, 0, -4.05, 72, 44, 4, 124, hex("8fd07a"), "LaneFloor")
+	block(m, base, 0, 0, 129, 44, 18, 2, info.dark, "LaneEnd")
+	for i = 1, 5 do -- things to fly around
+		local color = ({ hex("2f80f5"), hex("f7c325"), hex("35bf58"), hex("a24be8"), hex("ff8a1f") })[i]
+		block(m, base, if i % 2 == 0 then -7 else 7, 0, 24 + i * 14, 9, 5 + i % 3 * 2, 3, color, "Cover")
+	end
+	for i, t in Config.TargetPlaces do
+		if t[3] > 0 then
+			block(m, base, t[2], 0, 14 + t[1], 4, t[3], 4, STONE, "Post" .. i)
+		end
+	end
+	sign(m, base, 17, 12, info)
+	-- board with the maps
+	block(m, base, 24, 0, 0, 1.2, 9, 10, INK, "MapBoard")
+	for i, color in { hex("5ec8ff"), hex("7cf05c"), hex("d6d9e6"), hex("ffb347") } do
+		decoration(block(m, base, 23.3, 1.2 + (i - 1) // 2 * 3.8, -2.2 + (i - 1) % 2 * 4.4, 0.3, 3.3, 3.9, color, "Picture"))
+	end
+end
+
+local function lamp(parent: Instance, base: CFrame)
+	disc(parent, base, 0, 0, 0, 1.2, 1, INK)
+	disc(parent, base, 0, 1, 0, 0.45, 13, INK, "Post")
+	decoration(part(parent, Vector3.one * 2.6, base * cfn(0, 14.8, 0), hex("fff1c9"), BALL, "Lamp"))
+end
+
+-- A gate over the path with the name of the zone
+local function gate(m: Model, zone: any)
+	local model = Instance.new("Model")
+	model.Name = "Gate " .. zone.title
+	local base = Config.ring(zone.angle, 58)
+	for _, side in { -1, 1 } do
+		block(model, base, side * 13, 0, 0, 3, 15, 3, WHITE, "Pillar")
+		block(model, base, side * 13, 0, 0, 4.4, 2, 4.4, zone.dark, "Foot")
+		block(model, base, side * 13, 13, 0, 3.8, 1.4, 3.8, zone.color, "Band")
+	end
+	block(model, base, 0, 15, 0, 31, 1.4, 4, zone.dark, "Beam")
+	sign(model, base, 16.4, 0, zone, 24)
+	model.Parent = m
+end
+
+local function plaza(m: Model)
+	local o = cfn(Config.Origin)
+	local R = Config.WallRadius
+	disc(m, o, 0, -4, 0, R + 3, 4, hex("a5d68c"), "Grass")
+	disc(m, o, 0, -3.9, 0, 66, 4, hex("dfe4ee"), "InnerGround")
+	disc(m, o, 0, -3.8, 0, 46, 4, SAND, "Middle")
+	-- one wide path in its own colour to each section, a plain one from the spawn
+	for _, info in Config.Sections do
+		block(m, Config.ring(info.angle, 80), 0, -0.9, 0, 17, 1.2, 84, WHITE, "PathEdge")
+		block(m, Config.ring(info.angle, 80), 0, -0.9, 0, 14, 1.3, 84, info.color:Lerp(WHITE, 0.4), "Path")
+	end
+	block(m, Config.ring(Config.SpawnAngle, 80), 0, -0.9, 0, 20, 1.2, 96, WHITE, "PathEdge")
+	block(m, Config.ring(Config.SpawnAngle, 80), 0, -0.9, 0, 17, 1.3, 96, SAND, "Path")
+	disc(m, Config.Spawn, 0, -3.65, 4, 24, 4, SAND, "Arrival")
+	for _, zone in Config.Zones do
+		gate(m, zone)
+	end
+	-- wall, calm colours: each third in the colour of its zone. Open at the practice range.
+	local pieces = 56
+	local step = 360 / pieces
+	local width = 2 * R * math.tan(math.rad(step / 2)) + 0.4
+	for i = 0, pieces - 1 do
+		local angle = i * step
+		local fromRange = math.min(angle, 360 - angle)
+		if fromRange > 10 then
+			local base = Config.ring(angle, R)
+			local color = if angle > 200 then hex("2f80f5") elseif angle < 160 then hex("f7a81f") else hex("35bf58")
+			block(m, base, 0, 0, 0, width, 4, 3, WHITE, "Wall")
+			block(m, base, 0, 4, 0, width, 5, 3, color:Lerp(WHITE, 0.2), "Wall")
+			block(m, base, 0, 9, 0, width, 1.2, 4, WHITE, "WallTop")
+			local stop = block(m, base, 0, 0, 1, width, 70, 1, WHITE, "InvisibleWall")
+			stop.Transparency = 1
+			stop.CastShadow = false
+			stop.CanQuery = false
+		end
+	end
+	-- between the sections: trees behind, a bench and a lamp in front
+	for k = 0, 7 do
+		local angle = 22.5 + k * 45
+		for i, offset in { -7, 0, 7 } do
+			tree(m, Config.ring(angle + offset, 158 - math.abs(offset) * 1.5), 9 + (i + k) % 3 * 1.5, if (i + k) % 2 == 0 then hex("5fbf52") else hex("86d063"))
+		end
+		tree(m, Config.ring(angle, 112), 8 + k % 3, if k % 2 == 0 then hex("86d063") else hex("5fbf52"))
+		bench(m, Config.ring(angle, 76), hex("c98f57"))
+		lamp(m, Config.ring(angle - 5, 74))
+		lamp(m, Config.ring(angle + 5, 74))
+	end
+end
+
+local function pad(m: Model)
+	local o = cfn(Config.Origin)
+	local folder = Instance.new("Model")
+	folder.Name = "Pad"
+	disc(folder, o, 0, -0.5, 0, Config.PadRadius + 2.5, 1.1, INK, "PadEdge")
+	disc(folder, o, 0, -0.4, 0, Config.PadRadius, 1.6, WHITE, "PadTop")
+	for i = 1, 3 do
+		local tile = part(folder, v3(0.5, Config.TileRadius * 2, Config.TileRadius * 2), Config.tile(i) * UP, STONE, CYL, "Tile" .. i)
+		tile.CanCollide = false
+		tile.CanQuery = false
+	end
+	disc(folder, o, 0, 1.2, 0, 4, 0.5, INK, "Middle")
+	folder.Parent = m
+end
+
+function Builder.build(): Model
+	local model = Instance.new("Model")
+	model.Name = "Lobby"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	plaza(model)
+	pad(model)
+	for name, info in Config.Sections do
+		local section = Instance.new("Model")
+		section.Name = name
+		local base = Config.section(name)
+		build[name](section, base, info)
+		section.WorldPivot = base
+		section:ScaleTo(Config.Size)
+		section.Parent = model
+	end
+	for i = 1, 5 do
+		local spawnPoint = Instance.new("SpawnLocation")
+		spawnPoint.Anchored = true
+		spawnPoint.CanCollide = false
+		spawnPoint.CanQuery = false
+		spawnPoint.Transparency = 1
+		spawnPoint.Neutral = true
+		spawnPoint.Duration = 0
+		spawnPoint.Size = v3(6, 1, 6)
+		spawnPoint.CFrame = Config.Spawn * cfn((i - 3) * 7, 0.6, 0)
+		spawnPoint.Parent = model
+	end
+	model.Parent = workspace
+	return model
+end
+
+return Builder

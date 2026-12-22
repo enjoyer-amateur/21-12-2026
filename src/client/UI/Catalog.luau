@@ -3,36 +3,78 @@
 local hex = Color3.fromHex
 local Catalog = {}
 
--- body, accent, metal, glow (glow only for the top tiers)
+-- The looks are in Shared/Skins.luau, by id
 Catalog.Rifles = {
-	{ id = "classic", name = "OLD FAITHFUL", rarity = "Common", price = 0, colors = { hex("4f7a45"), hex("2f4d2a"), hex("33383f") } },
-	{ id = "viper", name = "SAND VIPER", rarity = "Uncommon", price = 800, colors = { hex("d9b26a"), hex("8a6432"), hex("4a4238") } },
-	{ id = "frost", name = "FROSTBITE", rarity = "Rare", price = 2000, colors = { hex("dff3ff"), hex("59b8f0"), hex("5a7590") } },
-	{ id = "owl", name = "NIGHT OWL", rarity = "Rare", price = 2400, colors = { hex("2d3358"), hex("7f6cf0"), hex("191c30") } },
-	{ id = "lava", name = "LAVA LINE", rarity = "Epic", price = 5000, colors = { hex("3a2422"), hex("ff5a1f"), hex("221614") } },
-	{ id = "candy", name = "SUGAR RUSH", rarity = "Epic", price = 5500, colors = { hex("ff8ad1"), hex("7cf0ff"), hex("ffffff") } },
-	{ id = "gold", name = "GOLD RUSH", rarity = "Legendary", price = 12000, colors = { hex("ffc933"), hex("fff0a8"), hex("8a5a10") } },
-	{ id = "prism", name = "PRISM", rarity = "Mythic", gems = 450, colors = { hex("ffffff"), hex("ff3b6b"), hex("3a3f5c") }, rainbow = true },
+	{ id = "classic", name = "OLD FAITHFUL", rarity = "Common", price = 0 },
+	{ id = "viper", name = "SAND VIPER", rarity = "Uncommon", price = 800 },
+	{ id = "frost", name = "FROSTBITE", rarity = "Rare", price = 2000 },
+	{ id = "owl", name = "NIGHT OWL", rarity = "Rare", price = 2400 },
+	{ id = "lava", name = "LAVA LINE", rarity = "Epic", price = 5000 },
+	{ id = "candy", name = "SUGAR RUSH", rarity = "Epic", price = 5500 },
+	{ id = "gold", name = "GOLD RUSH", rarity = "Legendary", price = 12000 },
+	{ id = "prism", name = "PRISM", rarity = "Mythic", gems = 450 },
+	{ id = "sakura", name = "SAKURA", rarity = "Epic", price = 6500 },
+	{ id = "cyber", name = "NEON PULSE", rarity = "Legendary", price = 15000 },
+	{ id = "void", name = "VOID REAPER", rarity = "Legendary", price = 18000 },
+	{ id = "dragon", name = "DRAGON FURY", rarity = "Mythic", gems = 700 },
+	{ id = "ember", name = "EMBER DRAGON", rarity = "Exclusive", set = "ember" },
+	{ id = "violet", name = "VIOLET SCYTHE", rarity = "Exclusive", set = "violet" },
+	{ id = "tempest", name = "STORM RAIL", rarity = "Exclusive", set = "tempest" },
 }
 Catalog.Bullets = {
-	{ id = "round", name = "BRASS", rarity = "Common", price = 0, model = true },
-	{ id = "pencil", name = "PENCIL", rarity = "Common", price = 300, icon = "pencil" },
-	{ id = "carrot", name = "CARROT", rarity = "Uncommon", price = 900, icon = "carrot" },
-	{ id = "banana", name = "BANANA", rarity = "Rare", price = 1800, icon = "banana" },
-	{ id = "rocket", name = "ROCKET", rarity = "Epic", price = 4500, icon = "rocket" },
-	{ id = "bolt", name = "THUNDER", rarity = "Epic", price = 4800, icon = "bolt" },
-	{ id = "crown", name = "ROYAL", rarity = "Legendary", price = 11000, icon = "crown" },
-	{ id = "star", name = "WISH STAR", rarity = "Mythic", gems = 400, icon = "star" },
+	{ id = "round", name = "BRASS", rarity = "Common", price = 0 },
+	{ id = "hollow", name = "HOLLOW", rarity = "Common", price = 300 },
+	{ id = "tracer", name = "TRACER", rarity = "Uncommon", price = 900 },
+	{ id = "piercer", name = "PIERCER", rarity = "Rare", price = 1800 },
+	{ id = "twister", name = "TWISTER", rarity = "Epic", price = 4500 },
+	{ id = "thunder", name = "THUNDER", rarity = "Epic", price = 4800 },
+	{ id = "royal", name = "ROYAL", rarity = "Legendary", price = 11000 },
+	{ id = "nova", name = "NOVA", rarity = "Mythic", gems = 400 },
+	{ id = "glacier", name = "GLACIER", rarity = "Epic", price = 5200 },
+	{ id = "phoenix", name = "PHOENIX", rarity = "Legendary", price = 13000 },
+	{ id = "abyss", name = "ABYSS", rarity = "Mythic", gems = 550 },
+	{ id = "drake", name = "DRAGONFIRE", rarity = "Mythic", gems = 600 },
+	{ id = "ember", name = "EMBER", rarity = "Exclusive", set = "ember" },
+	{ id = "violet", name = "VIOLET", rarity = "Exclusive", set = "violet" },
+	{ id = "tempest", name = "STORM", rarity = "Exclusive", set = "tempest" },
 }
--- skin, shirt, trousers, hat
+-- Outfits are worn over the player's own avatar
 Catalog.Players = {
-	{ id = "recruit", name = "RECRUIT", rarity = "Common", price = 0, colors = { hex("ffcf9f"), hex("4f7a45"), hex("3b4430"), hex("4f7a45") } },
-	{ id = "ranger", name = "RANGER", rarity = "Uncommon", price = 1000, colors = { hex("e0a878"), hex("a8683a"), hex("5a4630"), hex("d9b26a") } },
-	{ id = "polar", name = "POLAR SCOUT", rarity = "Rare", price = 2600, colors = { hex("ffcf9f"), hex("eaf4fb"), hex("8fb4cf"), hex("59b8f0") } },
-	{ id = "deck", name = "DECKHAND", rarity = "Rare", price = 2600, colors = { hex("b57b4e"), hex("ff9a00"), hex("2f3a55"), hex("ffe066") } },
-	{ id = "astro", name = "ASTRONAUT", rarity = "Epic", price = 6000, colors = { hex("f2f5fa"), hex("f2f5fa"), hex("cfd8e6"), hex("2f7fd8") } },
-	{ id = "agent", name = "GOLD AGENT", rarity = "Legendary", price = 14000, colors = { hex("ffcf9f"), hex("ffc933"), hex("8a5a10"), hex("fff0a8") } },
+	{ id = "none", name = "MY AVATAR", rarity = "Common", price = 0 },
+	{ id = "recruit", name = "RECRUIT", rarity = "Common", price = 400 },
+	{ id = "ranger", name = "RANGER", rarity = "Uncommon", price = 1000 },
+	{ id = "polar", name = "POLAR SCOUT", rarity = "Rare", price = 2600 },
+	{ id = "ronin", name = "RONIN", rarity = "Rare", price = 3200 },
+	{ id = "astro", name = "ASTRONAUT", rarity = "Epic", price = 6000 },
+	{ id = "shadow", name = "SHADOW", rarity = "Epic", price = 7000 },
+	{ id = "agent", name = "GOLD KING", rarity = "Legendary", price = 14000 },
+	{ id = "dragon", name = "DRAGON LORD", rarity = "Mythic", gems = 800 },
+	{ id = "ember", name = "EMBER LORD", rarity = "Exclusive", set = "ember" },
+	{ id = "violet", name = "VIOLET REAPER", rarity = "Exclusive", set = "violet" },
+	{ id = "tempest", name = "STORM PRINCE", rarity = "Exclusive", set = "tempest" },
 }
+Catalog.Auras = {
+	{ id = "none", name = "NO AURA", rarity = "Common", price = 0 },
+	{ id = "spark", name = "SPARKLE", rarity = "Uncommon", price = 1500 },
+	{ id = "toxic", name = "TOXIC", rarity = "Rare", price = 3500 },
+	{ id = "frost", name = "FROST", rarity = "Rare", price = 3800 },
+	{ id = "inferno", name = "INFERNO", rarity = "Epic", price = 8000 },
+	{ id = "storm", name = "STORM", rarity = "Epic", price = 8500 },
+	{ id = "angel", name = "ANGELIC", rarity = "Legendary", price = 20000 },
+	{ id = "galaxy", name = "GALAXY", rarity = "Legendary", price = 24000 },
+	{ id = "king", name = "SUN KING", rarity = "Mythic", gems = 900 },
+	{ id = "ember", name = "EMBER", rarity = "Exclusive", set = "ember" },
+	{ id = "violet", name = "VIOLET", rarity = "Exclusive", set = "violet" },
+	{ id = "tempest", name = "TEMPEST", rarity = "Exclusive", set = "tempest" },
+}
+-- Lucky wheel, clockwise from the top. chance in percent. Free spins only, never sold.
+Catalog.Wheel = {
+	{ icon = "coin", text = "200", coins = 200, chance = 26 }, { icon = "gem", text = "10", gems = 10, chance = 20 },
+	{ icon = "coin", text = "500", coins = 500, chance = 20 }, { icon = "gem", text = "25", gems = 25, chance = 10 },
+	{ icon = "coin", text = "1000", coins = 1000, chance = 12 }, { icon = "gem", text = "100", gems = 100, chance = 4 },
+	{ icon = "coin", text = "2500", coins = 2500, chance = 7 }, { icon = "star", text = "SKIN", skin = true, chance = 1 },
+}
+Catalog.WheelWait = 300 -- seconds between free spins
 Catalog.Coins = {
 	{ amount = 1000, robux = 49 }, { amount = 3000, robux = 129 }, { amount = 8000, robux = 299, tag = "POPULAR" }, { amount = 25000, robux = 799, tag = "BEST VALUE" },
 }

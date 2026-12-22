@@ -1,0 +1,327 @@
+--!strict
+-- Screen of the player: lobby HUD, match HUD and windows. Design 2 "Brick Pop".
+-- Numbers are test data for now (UI/Catalog, UI/State).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+
+local UI = script.Parent:WaitForChild("UI")
+local Art = require(UI:WaitForChild("Art"))
+local Catalog = require(UI:WaitForChild("Catalog"))
+local FX = require(UI:WaitForChild("FX"))
+local Kit = require(UI:WaitForChild("Kit"))
+local Models = require(UI:WaitForChild("Models"))
+local State = require(UI:WaitForChild("State"))
+local Theme = require(UI:WaitForChild("Theme"))
+local Windows = require(UI:WaitForChild("Windows"))
+local MapBuilder = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps"):WaitForChild("MapBuilder"))
+
+local player = Players.LocalPlayer
+local hex = Color3.fromHex
+local make = Kit.make
+Art.load()
+require(script.Parent:WaitForChild("Avatar")).load()
+
+local gui = make("ScreenGui", { Name = "Hud", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 5 }, player:WaitForChild("PlayerGui"))
+local function fit()
+	local size = gui.AbsoluteSize
+	Kit.setScale(math.clamp(math.min(size.X / 1280, size.Y / 690), 0.42, 1.6))
+end
+
+for _, item in { Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack } do
+	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, item, false)
+end
+
+-- Lobby ------------------------------------------------------------------------
+local lobby: { Frame } = {}
+local function area(list: { Frame }, name: string, anchor: Vector2, offset: Vector2, size: Vector2): Frame
+	local frame = Kit.area(gui, name, anchor, offset, size)
+	table.insert(list, frame)
+	return frame
+end
+
+-- Money sits top right, the menu is in the middle of the left edge (-29 = half of Roblox's top bar), PLAY at the bottom, settings is a gear in the corner.
+local money = area(lobby, "LobbyMoney", Vector2.new(1, 0), Vector2.new(-26, -12), Vector2.new(456, 52))
+local function pill(iconName: string, x: number, value: number): (GuiObject, TextLabel)
+	local frame = Kit.panel(money, UDim2.fromOffset(206, 52), UDim2.fromOffset(x, 0), 12, Theme.Slate, "weld")
+	local icon = Kit.icon(frame, iconName, 60, UDim2.new(0, 8, 0.5, 0), nil, 7)
+	local label = Kit.text(frame, Windows.commas(value), 16, { Size = UDim2.new(1, -92, 1, 0), Position = UDim2.fromOffset(42, 0) })
+	Kit.button(frame, { size = Vector2.new(38, 40), position = UDim2.new(1, -7, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "green", text = "+", textSize = 20, onClick = function()
+		Windows.open("Shop", "coins")
+	end })
+	return icon, label
+end
+local coinPill, coinText = pill("coin", 10, State.Coins)
+local gemPill, gemText = pill("gem", 250, State.Gems)
+
+local function open(id: string): () -> ()
+	return function()
+		Windows.toggle(id)
+	end
+end
+local menu = area(lobby, "LobbyMenu", Vector2.new(0, 0.5), Vector2.new(26, -29), Vector2.new(236, 348))
+local function brick(column: number, row: number, name: string, icon: string, a: string, b: string, id: string): TextButton
+	return Kit.menuButton(menu, name, icon, hex(a), hex(b), UDim2.fromOffset(column * 128, row * 128), open(id))
+end
+brick(0, 0, "SHOP", "shop", "ff8ad1", "ff2e9a", "Shop")
+brick(1, 0, "ITEMS", "collection", "e29bff", "7c22d6", "Collection")
+local quests = brick(0, 1, "QUESTS", "quests", "a6ff8a", "1f9e2c", "Quests")
+local gift = brick(1, 1, "GIFT", "gift", "ffc56b", "e8590c", "Daily")
+Kit.menuButton(menu, "RANKS", "trophy", hex("6fd2ff"), hex("1d5fe0"), UDim2.fromOffset(0, 256), open("Ranks"), 236)
+-- On phones the jump button is in that corner, so the gear goes above it
+local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local gear = area(lobby, "LobbySettings", Vector2.new(1, 1), Vector2.new(-26, if touch then -190 else -30), Vector2.new(76, 76))
+Kit.iconButton(gear, "SETTINGS", "settings", 76, open("Settings"))
+local questBadge = Kit.badge(quests, "1")
+local giftBadge = Kit.badge(gift, "!")
+quests.Activated:Connect(function() questBadge.Visible = false end)
+gift.Activated:Connect(function() giftBadge.Visible = false end)
+local bottom = area(lobby, "LobbyPlay", Vector2.new(0.5, 1), Vector2.new(0, -30), Vector2.new(360, 104))
+Kit.button(bottom, { size = Vector2.new(360, 104), color = "rainbow", text = "PLAY", textSize = 46, glow = true, gleam = true, onClick = function()
+	local state = ReplicatedStorage:FindFirstChild("LobbyState")
+	local join = state and state:FindFirstChild("Join") :: RemoteEvent?
+	if join then
+		Windows.close()
+		join:FireServer() -- puts you on the platform
+	end
+end })
+
+-- Match --------------------------------------------------------------------------
+local match: { Frame } = {}
+local score = area(match, "MatchScore", Vector2.new(0.5, 0), Vector2.new(0, 8), Vector2.new(470, 96))
+local points: { [string]: TextLabel } = {}
+local lives: { [string]: { Frame } } = {}
+local function team(name: string, color: string, x: number)
+	local c = Theme.Buttons[color]
+	local box = Kit.panel(score, UDim2.fromOffset(150, 60), UDim2.fromOffset(x, 4), 12, Color3.new(1, 1, 1))
+	Kit.gradient(box, c[1], c[2])
+	Kit.tile(box, "stud", 24, 0.35, 12, 2)
+	points[name] = Kit.text(box, "0", 28)
+	-- one dot per player, dark when out
+	lives[name] = {}
+	for i = 1, 5 do
+		local dot = make("Frame", { Name = name .. i, Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(x + 14 + (i - 1) * 26, 74), BackgroundColor3 = c[2], ZIndex = 3 }, score) :: Frame
+		Kit.corner(dot, 6)
+		Kit.stroke(dot, 3)
+		lives[name][i] = dot
+	end
+end
+team("Blue", "blue", 4)
+team("Red", "red", 316)
+local clock = Kit.panel(score, UDim2.fromOffset(142, 70), UDim2.fromOffset(164, 0), 12, Theme.Slate, "weld")
+clock.ZIndex = 4
+local timeText = Kit.text(clock, "0:00", 24, { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 4) })
+local roundText = Kit.text(clock, "ROUND 1", 11, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 43), TextColor3 = Theme.Yellow })
+
+local leaveArea = area(match, "MatchLeave", Vector2.new(0, 0), Vector2.new(26, 20), Vector2.new(150, 54))
+-- What you can use right now: the key, a picture, the name
+local kit = area(match, "MatchKit", Vector2.new(1, 1), Vector2.new(-30, -34), Vector2.new(240, 112))
+local function slot(x: number, name: string, key: string, a: Color3, b: Color3): (Frame, Frame)
+	local card, face = Kit.card(kit, a, b, 0, UDim2.fromOffset(112, 112), UDim2.fromOffset(x, 0))
+	Kit.text(face, name, 13, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 82) })
+	local cap = make("Frame", { Name = "Key", Size = UDim2.fromOffset(28, 26), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Theme.Well, ZIndex = 8 }, face)
+	Kit.corner(cap, 7)
+	Kit.stroke(cap, 3)
+	Kit.text(cap, key, 12, { TextColor3 = Theme.Yellow, ZIndex = 9 })
+	return card, face
+end
+local bulletCard, bulletSlot = slot(0, "FIRE", "F", hex("ffe14d"), hex("ff8a00"))
+local bulletModel = make("Frame", { Name = "Model", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 84), ZIndex = 5 }, bulletSlot)
+local smokeCard, smokeSlot = slot(128, "SMOKE", "G", hex("d6d9e6"), hex("6b7086"))
+Kit.icon(smokeSlot, "cloud", 72, UDim2.new(0.5, 0, 0, 50))
+local smokeText = Kit.text(smokeSlot, "x1", 13, { Size = UDim2.fromOffset(40, 22), Position = UDim2.new(1, -44, 0, 10) })
+local smokeOff = make("Frame", { Name = "Used", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.5, Visible = false, ZIndex = 7 }, smokeSlot)
+Kit.corner(smokeOff, 12)
+
+-- While you fly the bullet
+local flight: { Frame } = {}
+local fuel = area(flight, "FlightFuel", Vector2.new(0.5, 1), Vector2.new(0, -34), Vector2.new(460, 86))
+local fuelBack = Kit.panel(fuel, UDim2.fromOffset(440, 46), UDim2.fromOffset(10, 0), 12, Theme.Slate, "weld")
+local fuelFill, fuelText = Kit.bar(fuelBack, UDim2.new(1, -62, 0, 22), UDim2.fromOffset(50, 12), hex("ffffff"), hex("ffffff"), 1, "6.0")
+FX.rainbow("flight", fuelFill:FindFirstChildOfClass("UIGradient") :: UIGradient);
+(fuelFill:FindFirstChildOfClass("UIGradient") :: UIGradient).Rotation = 0
+Kit.icon(fuel, "rocket", 64, UDim2.fromOffset(24, 22), nil, 7)
+Kit.text(fuel, "W boost     S slow     A D sharp turn     F leave", 20, { FontFace = Theme.Body, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 60) })
+local aim = area(flight, "FlightAim", Vector2.new(0.5, 0.5), Vector2.zero, Vector2.new(40, 40))
+for _, bar in { { 18, 0 }, { 18, 28 }, { 0, 18 }, { 28, 18 } } do
+	local tall = bar[1] == 18
+	local tick = make("Frame", { Size = if tall then UDim2.fromOffset(4, 12) else UDim2.fromOffset(12, 4), Position = UDim2.fromOffset(bar[1], bar[2]), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3 }, aim)
+	Kit.stroke(tick, 1.5)
+end
+
+-- Big words in the middle: "HIT!", "OUT OF FUEL"
+local shout = Kit.area(gui, "Shout", Vector2.new(0.5, 0.5), Vector2.new(0, -150), Vector2.new(900, 60))
+local shoutText = Kit.title(shout, "", 34, Color3.new(1, 1, 1), hex("ffe066"))
+local shoutId = 0
+local function say(text: string)
+	shoutId += 1
+	local id = shoutId
+	shoutText.Text = string.upper(text)
+	shout.Visible = text ~= ""
+	if text ~= "" then
+		local inner = shoutText.Parent :: Frame
+		inner.Rotation = -4
+		FX.tween(inner, 0.35, { Rotation = 0 }, Enum.EasingStyle.Back)
+		task.delay(1.5, function()
+			if shoutId == id then
+				shout.Visible = false
+			end
+		end)
+	end
+end
+
+local help = Kit.area(gui, "RifleHelp", Vector2.new(0.5, 1), Vector2.new(0, -20), Vector2.new(760, 28))
+Kit.text(help, "LEFT CLICK fire     RIGHT CLICK scope     G smoke     M map     L back to the lobby", 20, { FontFace = Theme.Body, Size = UDim2.fromScale(1, 1) })
+
+-- Switching between lobby and match ------------------------------------------------
+local mode = "lobby"
+local function show()
+	local flying = player:GetAttribute("Flying") == true
+	for _, frame in lobby do
+		frame.Visible = mode == "lobby" and not flying and not player:GetAttribute("Practice")
+	end
+	bottom.Visible = bottom.Visible and not player:GetAttribute("OnPad")
+	local out = player:GetAttribute("Out") == true
+	for _, frame in match do
+		frame.Visible = mode == "match" and not flying and not out
+	end
+	score.Visible, leaveArea.Visible = mode == "match", mode == "match" and not flying
+	for _, frame in flight do
+		frame.Visible = flying
+	end
+	help.Visible = not flying and not out and (mode == "match" or player:GetAttribute("Practice") == true)
+	FX.setActive("hud", mode == "lobby")
+	FX.setActive("match", mode == "match")
+	FX.setActive("flight", flying)
+end
+local function setMode(new: string)
+	mode = new
+	show()
+end
+Kit.button(leaveArea, { size = Vector2.new(150, 54), color = "purple", text = "LOBBY (L)", textSize = 14, group = "match", onClick = function()
+	local state = ReplicatedStorage:FindFirstChild("LobbyState")
+	local leave = state and state:FindFirstChild("Leave") :: RemoteEvent?
+	if leave then
+		leave:FireServer()
+	end
+end })
+Windows.build(gui, MapBuilder.Data)
+Windows.OnPlay = function(index: number)
+	local remote = ReplicatedStorage:FindFirstChild("LobbyState")
+	local go = remote and remote:FindFirstChild("Explore") :: RemoteEvent?
+	if go then
+		go:FireServer(index)
+	end
+end
+-- The server decides where you are: a map number means a match, nothing means the lobby
+local function whereAmI()
+	local index = player:GetAttribute("Map")
+	setMode(if index then "match" else "lobby")
+	if typeof(index) == "number" then
+		Windows.close()
+	end
+end
+player:GetAttributeChangedSignal("Map"):Connect(whereAmI)
+player:GetAttributeChangedSignal("Practice"):Connect(function()
+	show()
+end)
+player:GetAttributeChangedSignal("OnPad"):Connect(function()
+	show()
+end)
+player:GetAttributeChangedSignal("Out"):Connect(function()
+	show()
+end)
+
+-- Live values -----------------------------------------------------------------------
+local shownCoins, shownGems = State.Coins, State.Gems
+local shownBullet = ""
+local function refresh()
+	if State.Coins ~= shownCoins then
+		FX.count(coinText, shownCoins, State.Coins, Windows.commas)
+		FX.bump(coinPill)
+		shownCoins = State.Coins
+	end
+	if State.Gems ~= shownGems then
+		FX.count(gemText, shownGems, State.Gems, Windows.commas)
+		FX.bump(gemPill)
+		shownGems = State.Gems
+	end
+	if State.Equipped.Bullets ~= shownBullet then
+		shownBullet = State.Equipped.Bullets
+		bulletModel:ClearAllChildren()
+		Models.show(bulletModel, Models.of("Bullets", shownBullet), UDim2.fromOffset(104, 76), UDim2.new(0.5, 0, 0, 50), "match", 0, -25)
+	end
+end
+State.Changed:Connect(refresh)
+refresh()
+
+local function smokes()
+	local left_ = player:GetAttribute("Smokes") or 0
+	smokeText.Text = "x" .. left_
+	smokeOff.Visible = left_ == 0
+	FX.bump(smokeCard)
+end
+player:GetAttributeChangedSignal("Smokes"):Connect(smokes)
+smokes()
+player:GetAttributeChangedSignal("Flying"):Connect(function()
+	if player:GetAttribute("Flying") then
+		Windows.close()
+		FX.bump(bulletCard)
+	end
+	show()
+end)
+player:GetAttributeChangedSignal("Fuel"):Connect(function()
+	local left_ = player:GetAttribute("Fuel") or 0
+	fuelFill.Size = UDim2.fromScale(math.clamp(left_ / 6, 0, 1), 1)
+	if fuelText then
+		fuelText.Text = string.format("%.1f", left_)
+	end
+end)
+player:GetAttributeChangedSignal("Shout"):Connect(function()
+	local text = player:GetAttribute("Shout")
+	if typeof(text) == "string" and text ~= "" then
+		say(text)
+	end
+end)
+
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+fit()
+shout.Visible = false
+show()
+if player:GetAttribute("Map") then
+	whereAmI()
+end
+
+-- Score, players and clock of the match, straight from the server
+local matches = ReplicatedStorage:WaitForChild("Matches")
+while true do
+	task.wait(0.1)
+	local index = player:GetAttribute("Map")
+	local g = if index then matches:FindFirstChild(tostring(index)) else nil
+	if g and mode == "match" then
+		local ffa = g:GetAttribute("Ffa")
+		local mine, best = player:GetAttribute("Rounds") or 0, 0
+		for _, other in Players:GetPlayers() do
+			if other ~= player and other:GetAttribute("Map") == index then
+				best = math.max(best, other:GetAttribute("Rounds") or 0)
+			end
+		end
+		for name, label in points do -- everyone for himself: left you, right the best of the others
+			local text = tostring(if ffa then (if name == "Blue" then mine else best) else g:GetAttribute(name) or 0)
+			if label.Text ~= text then
+				label.Text = text
+				FX.bump(label)
+			end
+			local size, left = g:GetAttribute(name .. "Size") or 0, g:GetAttribute(name .. "Left") or 0
+			for i, dot in lives[name] do
+				dot.Visible = i <= size
+				dot.BackgroundColor3 = if i <= left then Theme.Buttons[if name == "Blue" then "blue" else "red"][2] else hex("2b2e3b")
+			end
+		end
+		local seconds = math.max(0, math.ceil((g:GetAttribute("Ends") or 0) - workspace:GetServerTimeNow()))
+		timeText.Text = string.format("%d:%02d", seconds // 60, seconds % 60)
+		timeText.TextColor3 = if seconds <= 10 and g:GetAttribute("Phase") == "Fight" then hex("ff6b7d") else Color3.new(1, 1, 1)
+		roundText.Text = if g:GetAttribute("Phase") == "Plan" then "GET READY" else "ROUND " .. (g:GetAttribute("Round") or 1)
+	end
+end

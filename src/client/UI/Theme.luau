@@ -8,7 +8,12 @@ local Theme = {
 	Well = hex("20222d"),
 	Mute = hex("c6cbe0"),
 	Yellow = hex("ffe066"),
-	Pixel = Font.new("rbxasset://fonts/families/PressStart2P.json"),
+	-- Main font. TextScale: sizes in the code mean the height of the letters, Roblox counts the whole line.
+	-- Shift: this font sits too high in its line, so every label moves down by this part of its size.
+	Main = Font.new("rbxasset://fonts/families/LuckiestGuy.json"),
+	TextScale = 1.5,
+	TextShift = 0.14,
+	CharWidth = 0.8, -- average letter width compared with the size
 	Body = Font.new("rbxasset://fonts/families/FredokaOne.json"),
 	-- button colours: top, bottom, dark base, glow
 	Buttons = {
@@ -28,6 +33,7 @@ local Theme = {
 		Epic = { hex("e29bff"), hex("8a1fd6") },
 		Legendary = { hex("ffe866"), hex("ff9000") },
 		Mythic = { hex("ff6ec7"), hex("7a5cff") },
+		Exclusive = { hex("ffd34d"), hex("ff3b1f") }, -- only for Robux
 	} :: { [string]: { Color3 } },
 }
 return Theme

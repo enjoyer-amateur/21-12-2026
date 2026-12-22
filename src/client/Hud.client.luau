@@ -8,6 +8,7 @@ local StarterGui = game:GetService("StarterGui")
 local UI = script.Parent:WaitForChild("UI")
 local Art = require(UI:WaitForChild("Art"))
 local Catalog = require(UI:WaitForChild("Catalog"))
+local Controls = require(UI:WaitForChild("Controls"))
 local FX = require(UI:WaitForChild("FX"))
 local Kit = require(UI:WaitForChild("Kit"))
 local Models = require(UI:WaitForChild("Models"))
@@ -20,6 +21,7 @@ local player = Players.LocalPlayer
 local hex = Color3.fromHex
 local make = Kit.make
 Art.load()
+require(script.Parent:WaitForChild("Avatar")).load()
 
 local gui = make("ScreenGui", { Name = "Hud", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 5 }, player:WaitForChild("PlayerGui"))
 local function fit()
@@ -39,113 +41,93 @@ local function area(list: { Frame }, name: string, anchor: Vector2, offset: Vect
 	return frame
 end
 
-local left = area(lobby, "LobbyLeft", Vector2.new(0, 0), Vector2.new(26, 14), Vector2.new(240, 390))
-local function pill(iconName: string, y: number, value: number, tab: string): (Frame, TextLabel)
-	local frame = Kit.panel(left, UDim2.fromOffset(216, 50), UDim2.fromOffset(14, y), 12, Theme.Slate, "weld")
-	local icon = Kit.icon(frame, iconName, 66, UDim2.new(0, 12, 0.5, 0), nil, 7)
-	local label = Kit.text(frame, Windows.commas(value), 15, { Size = UDim2.new(1, -100, 1, 0), Position = UDim2.fromOffset(52, 1), TextXAlignment = Enum.TextXAlignment.Left })
-	Kit.button(frame, { size = Vector2.new(38, 38), position = UDim2.new(1, -6, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "green", icon = "plus", iconSize = 20, onClick = function()
-		Windows.open("Shop", tab)
+-- Money sits top right, the menu is in the middle of the left edge (-29 = half of Roblox's top bar), PLAY at the bottom, settings is a gear in the corner.
+local money = area(lobby, "LobbyMoney", Vector2.new(1, 0), Vector2.new(-26, -12), Vector2.new(456, 52))
+local function pill(iconName: string, x: number, value: number): (GuiObject, TextLabel)
+	local frame = Kit.panel(money, UDim2.fromOffset(206, 52), UDim2.fromOffset(x, 0), 12, Theme.Slate, "weld")
+	local icon = Kit.icon(frame, iconName, 60, UDim2.new(0, 8, 0.5, 0), nil, 7)
+	local label = Kit.text(frame, Windows.commas(value), 16, { Size = UDim2.new(1, -92, 1, 0), Position = UDim2.fromOffset(42, 0) })
+	Kit.button(frame, { size = Vector2.new(38, 40), position = UDim2.new(1, -7, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "green", text = "+", textSize = 20, onClick = function()
+		Windows.open("Shop", "coins")
 	end })
-	return icon.Parent :: Frame, label
+	return icon, label
 end
-local coinPill, coinText = pill("coin", 6, State.Coins, "coins")
-local gemPill, gemText = pill("gem", 72, State.Gems, "coins")
+local coinPill, coinText = pill("coin", 10, State.Coins)
+local gemPill, gemText = pill("gem", 250, State.Gems)
 
 local function open(id: string): () -> ()
 	return function()
 		Windows.toggle(id)
 	end
 end
-local shop = Kit.menuButton(left, "SHOP", "shop", hex("ff8ad1"), hex("ff2e9a"), UDim2.fromOffset(0, 146), open("Shop"))
-Kit.menuButton(left, "ITEMS", "collection", hex("e29bff"), hex("7c22d6"), UDim2.fromOffset(126, 146), open("Collection"))
-local quests = Kit.menuButton(left, "QUESTS", "quests", hex("a6ff8a"), hex("1f9e2c"), UDim2.fromOffset(0, 272), open("Quests"))
-local gift = Kit.menuButton(left, "GIFT", "gift", hex("ffc56b"), hex("e8590c"), UDim2.fromOffset(126, 272), open("Daily"))
+local menu = area(lobby, "LobbyMenu", Vector2.new(0, 0.5), Vector2.new(26, -29), Vector2.new(236, 348))
+local function brick(column: number, row: number, name: string, icon: string, a: string, b: string, id: string): TextButton
+	return Kit.menuButton(menu, name, icon, hex(a), hex(b), UDim2.fromOffset(column * 128, row * 128), open(id))
+end
+brick(0, 0, "SHOP", "shop", "ff8ad1", "ff2e9a", "Shop")
+brick(1, 0, "ITEMS", "collection", "e29bff", "7c22d6", "Collection")
+local quests = brick(0, 1, "QUESTS", "quests", "a6ff8a", "1f9e2c", "Quests")
+local gift = brick(1, 1, "GIFT", "gift", "ffc56b", "e8590c", "Daily")
+Kit.menuButton(menu, "RANKS", "trophy", hex("6fd2ff"), hex("1d5fe0"), UDim2.fromOffset(0, 256), open("Ranks"), 236)
+-- On phones the jump button is in that corner, so the gear goes above it
+local touch = Controls.Touch
+local gear = area(lobby, "LobbySettings", Vector2.new(1, 1), Vector2.new(-26, if touch then -190 else -30), Vector2.new(76, 76))
+Kit.iconButton(gear, "SETTINGS", "settings", 76, open("Settings"))
 local questBadge = Kit.badge(quests, "1")
 local giftBadge = Kit.badge(gift, "!")
 quests.Activated:Connect(function() questBadge.Visible = false end)
 gift.Activated:Connect(function() giftBadge.Visible = false end)
-local _ = shop
-
-local right = area(lobby, "LobbyRight", Vector2.new(1, 0), Vector2.new(-26, 20), Vector2.new(234, 108))
-Kit.menuButton(right, "RANKS", "trophy", hex("6fd2ff"), hex("1d5fe0"), UDim2.fromOffset(0, 0), open("Ranks"))
-Kit.menuButton(right, "SETTINGS", "settings", hex("d6d9e6"), hex("6b7086"), UDim2.fromOffset(126, 0), open("Settings"))
-
 local bottom = area(lobby, "LobbyPlay", Vector2.new(0.5, 1), Vector2.new(0, -30), Vector2.new(360, 104))
-Kit.button(bottom, { size = Vector2.new(360, 104), color = "rainbow", text = "PLAY", textSize = 46, glow = true, gleam = true, onClick = open("Play") })
-
--- What you are carrying. Click to change it.
-local loadout = area(lobby, "LobbyLoadout", Vector2.new(1, 1), Vector2.new(-28, -30), Vector2.new(250, 148))
-local loadCard, loadFace = Kit.card(loadout, hex("6fd2ff"), hex("1d6ee6"), 0)
-local loadModel = make("Frame", { Name = "Model", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 96), ZIndex = 5 }, loadFace)
-local loadName = Kit.text(loadFace, "", 13, { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 94) })
-Kit.text(loadFace, "tap to change", 15, { FontFace = Theme.Body, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 118) })
-local loadHit = make("TextButton", { Name = "Change", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 9 }, loadFace)
-loadHit.Activated:Connect(open("Collection"))
-loadHit.MouseEnter:Connect(function() FX.tween(FX.scaleOf(loadCard), 0.16, { Scale = 1.05 }, Enum.EasingStyle.Back) end)
-loadHit.MouseLeave:Connect(function() FX.tween(FX.scaleOf(loadCard), 0.16, { Scale = 1 }) end)
+Kit.button(bottom, { size = Vector2.new(360, 104), color = "rainbow", text = "PLAY", textSize = 46, glow = true, gleam = true, onClick = function()
+	local state = ReplicatedStorage:FindFirstChild("LobbyState")
+	local join = state and state:FindFirstChild("Join") :: RemoteEvent?
+	if join then
+		Windows.close()
+		join:FireServer() -- puts you on the platform
+	end
+end })
 
 -- Match --------------------------------------------------------------------------
 local match: { Frame } = {}
 local score = area(match, "MatchScore", Vector2.new(0.5, 0), Vector2.new(0, 8), Vector2.new(470, 96))
-local function team(name: string, color: string, x: number, points: string)
+local points: { [string]: TextLabel } = {}
+local lives: { [string]: { Frame } } = {}
+local function team(name: string, color: string, x: number)
 	local c = Theme.Buttons[color]
 	local box = Kit.panel(score, UDim2.fromOffset(150, 60), UDim2.fromOffset(x, 4), 12, Color3.new(1, 1, 1))
 	Kit.gradient(box, c[1], c[2])
 	Kit.tile(box, "stud", 24, 0.35, 12, 2)
-	Kit.text(box, points, 28, { Position = UDim2.fromOffset(0, 2) })
+	points[name] = Kit.text(box, "0", 28)
 	-- one dot per player, dark when out
-	for i = 1, 4 do
-		local dot = make("Frame", { Name = name .. i, Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(x + 27 + (i - 1) * 26, 74), BackgroundColor3 = if (name == "Red" and i > 2) then hex("2b2e3b") else c[2], ZIndex = 3 }, score)
+	lives[name] = {}
+	for i = 1, 5 do
+		local dot = make("Frame", { Name = name .. i, Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(x + 14 + (i - 1) * 26, 74), BackgroundColor3 = c[2], ZIndex = 3 }, score) :: Frame
 		Kit.corner(dot, 6)
 		Kit.stroke(dot, 3)
+		lives[name][i] = dot
 	end
 end
-team("Blue", "blue", 4, "2")
-team("Red", "red", 316, "1")
+team("Blue", "blue", 4)
+team("Red", "red", 316)
 local clock = Kit.panel(score, UDim2.fromOffset(142, 70), UDim2.fromOffset(164, 0), 12, Theme.Slate, "weld")
 clock.ZIndex = 4
-local timeText = Kit.text(clock, "1:30", 24, { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 6) })
-Kit.text(clock, "ROUND 4", 10, { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 48), TextColor3 = Theme.Yellow })
+local timeText = Kit.text(clock, "0:00", 24, { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 4) })
+local roundText = Kit.text(clock, "ROUND 1", 11, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 43), TextColor3 = Theme.Yellow })
 
-local leaveArea = area(match, "MatchLeave", Vector2.new(0, 0), Vector2.new(26, 16), Vector2.new(150, 50))
-local health = area(match, "MatchHealth", Vector2.new(0, 1), Vector2.new(30, -30), Vector2.new(330, 60))
-local healthBack = Kit.panel(health, UDim2.fromOffset(300, 44), UDim2.fromOffset(28, 8), 12, Theme.Slate, "weld")
-local healthFill, healthText = Kit.bar(healthBack, UDim2.new(1, -52, 0, 22), UDim2.fromOffset(40, 11), hex("8cff6b"), hex("1fb52e"), 1, "100")
-local heart = Kit.icon(health, "heart", 66, UDim2.fromOffset(32, 30), nil, 7)
-
-local kit = area(match, "MatchKit", Vector2.new(1, 1), Vector2.new(-30, -30), Vector2.new(396, 104))
-local function slot(x: number, width: number, a: Color3, b: Color3, key: string): (Frame, Frame)
-	local card, face = Kit.card(kit, a, b, 0, UDim2.fromOffset(width, 104), UDim2.fromOffset(x, 0))
-	if key ~= "" then
-		local cap = make("Frame", { Name = "Key", Size = UDim2.fromOffset(30, 28), Position = UDim2.fromOffset(-6, -8), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 8 }, face)
-		Kit.corner(cap, 7)
-		Kit.stroke(cap, 3)
-		Kit.text(cap, key, 13, { TextColor3 = hex("ffe066"), ZIndex = 9 })
-	end
-	return card, face
-end
-local _, rifleSlot = slot(0, 164, hex("6fd2ff"), hex("1d6ee6"), "")
-local rifleModel = make("Frame", { Name = "Model", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 76), ZIndex = 5 }, rifleSlot)
-local rifleName = Kit.text(rifleSlot, "", 11, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 78) })
-local bulletCard, bulletSlot = slot(180, 100, hex("ffe14d"), hex("ff8a00"), "F")
-local bulletModel = make("Frame", { Name = "Model", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 80), ZIndex = 5 }, bulletSlot)
-Kit.text(bulletSlot, "FLY", 11, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 78) })
-local smokeCard, smokeSlot = slot(296, 100, hex("d6d9e6"), hex("6b7086"), "G")
-Kit.icon(smokeSlot, "cloud", 74, UDim2.new(0.5, 0, 0, 44))
-local smokeText = Kit.text(smokeSlot, "x1", 13, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 78) })
-local smokeOff = make("Frame", { Name = "Used", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.5, Visible = false, ZIndex = 7 }, smokeSlot)
-Kit.corner(smokeOff, 12)
+local leaveArea = area(match, "MatchLeave", Vector2.new(0, 0), Vector2.new(30, 22), Vector2.new(190, 58))
+-- What you can use right now: the key, a picture, the name (UI/Controls)
+local controls = Controls.build(gui)
+local bulletModel = make("Frame", { Name = "Model", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 74), ZIndex = 5 }, controls.fire.face)
+local smokeText = Kit.text(controls.smoke.face, "x1", 12, { Size = UDim2.fromOffset(36, 20), Position = UDim2.new(1, -40, 0, 6), ZIndex = 9 })
 
 -- While you fly the bullet
 local flight: { Frame } = {}
-local fuel = area(flight, "FlightFuel", Vector2.new(0.5, 1), Vector2.new(0, -34), Vector2.new(460, 86))
+local fuel = area(flight, "FlightFuel", Vector2.new(0.5, 1), Vector2.new(0, -116), Vector2.new(460, 50))
 local fuelBack = Kit.panel(fuel, UDim2.fromOffset(440, 46), UDim2.fromOffset(10, 0), 12, Theme.Slate, "weld")
 local fuelFill, fuelText = Kit.bar(fuelBack, UDim2.new(1, -62, 0, 22), UDim2.fromOffset(50, 12), hex("ffffff"), hex("ffffff"), 1, "6.0")
 FX.rainbow("flight", fuelFill:FindFirstChildOfClass("UIGradient") :: UIGradient);
 (fuelFill:FindFirstChildOfClass("UIGradient") :: UIGradient).Rotation = 0
 Kit.icon(fuel, "rocket", 64, UDim2.fromOffset(24, 22), nil, 7)
-Kit.text(fuel, "W boost     S slow     A D sharp turn     F leave", 17, { FontFace = Theme.Body, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 60) })
 local aim = area(flight, "FlightAim", Vector2.new(0.5, 0.5), Vector2.zero, Vector2.new(40, 40))
 for _, bar in { { 18, 0 }, { 18, 28 }, { 0, 18 }, { 28, 18 } } do
 	local tall = bar[1] == 18
@@ -179,42 +161,60 @@ local mode = "lobby"
 local function show()
 	local flying = player:GetAttribute("Flying") == true
 	for _, frame in lobby do
-		frame.Visible = mode == "lobby"
+		frame.Visible = mode == "lobby" and not flying and not player:GetAttribute("Practice")
 	end
+	bottom.Visible = bottom.Visible and not player:GetAttribute("OnPad")
+	local out = player:GetAttribute("Out") == true
 	for _, frame in match do
-		frame.Visible = mode == "match" and not flying
+		frame.Visible = mode == "match" and not flying and not out
 	end
-	score.Visible = mode == "match"
+	score.Visible, leaveArea.Visible = mode == "match", (mode == "match" or player:GetAttribute("Practice") == true) and not flying
 	for _, frame in flight do
 		frame.Visible = flying
 	end
+	controls.show({ mode = mode, flying = flying, out = out, practice = player:GetAttribute("Practice") == true, pad = player:GetAttribute("OnPad") == true, plan = false })
 	FX.setActive("hud", mode == "lobby")
 	FX.setActive("match", mode == "match")
 	FX.setActive("flight", flying)
 end
-local seconds = 90
 local function setMode(new: string)
 	mode = new
-	seconds = 90
 	show()
 end
-Kit.button(leaveArea, { size = Vector2.new(150, 50), color = "purple", icon = "house", text = "LOBBY", textSize = 13, iconSize = 30, group = "match", onClick = function()
-	setMode("lobby")
-end })
+Kit.button(leaveArea, { size = Vector2.new(190, 58), color = "purple", text = "LOBBY", textSize = 15, icon = "exit", iconSize = 40, group = "match", onClick = Controls.leave })
+if not Controls.Touch then
+	Controls.key(leaveArea, "L", UDim2.fromOffset(-10, -10), nil, 9)
+end
 Windows.build(gui, MapBuilder.Data)
 Windows.OnPlay = function(index: number)
-	local remote = ReplicatedStorage:FindFirstChild("MapTest")
-	local go = remote and remote:FindFirstChild("GoTo") :: RemoteEvent?
+	local remote = ReplicatedStorage:FindFirstChild("LobbyState")
+	local go = remote and remote:FindFirstChild("Explore") :: RemoteEvent?
 	if go then
 		go:FireServer(index)
 	end
-	setMode("match")
-	say(MapBuilder.Data[index].Name)
 end
+-- The server decides where you are: a map number means a match, nothing means the lobby
+local function whereAmI()
+	local index = player:GetAttribute("Map")
+	setMode(if index then "match" else "lobby")
+	if typeof(index) == "number" then
+		Windows.close()
+	end
+end
+player:GetAttributeChangedSignal("Map"):Connect(whereAmI)
+player:GetAttributeChangedSignal("Practice"):Connect(function()
+	show()
+end)
+player:GetAttributeChangedSignal("OnPad"):Connect(function()
+	show()
+end)
+player:GetAttributeChangedSignal("Out"):Connect(function()
+	show()
+end)
 
 -- Live values -----------------------------------------------------------------------
 local shownCoins, shownGems = State.Coins, State.Gems
-local shownRifle, shownBullet = "", ""
+local shownBullet = ""
 local function refresh()
 	if State.Coins ~= shownCoins then
 		FX.count(coinText, shownCoins, State.Coins, Windows.commas)
@@ -226,25 +226,10 @@ local function refresh()
 		FX.bump(gemPill)
 		shownGems = State.Gems
 	end
-	if State.Equipped.Rifles ~= shownRifle then
-		shownRifle = State.Equipped.Rifles
-		local rifle = Windows.find("Rifles", shownRifle)
-		loadModel:ClearAllChildren()
-		rifleModel:ClearAllChildren()
-		Models.show(loadModel, Models.rifle(rifle.colors), UDim2.fromOffset(226, 96), UDim2.new(0.5, 0, 0, 50), "hud", 0, -14)
-		Models.show(rifleModel, Models.rifle(rifle.colors), UDim2.fromOffset(150, 70), UDim2.new(0.5, 0, 0, 42), "match", 0, -14)
-		loadName.Text = rifle.name
-		rifleName.Text = rifle.name
-	end
 	if State.Equipped.Bullets ~= shownBullet then
 		shownBullet = State.Equipped.Bullets
-		local bullet = Windows.find("Bullets", shownBullet)
 		bulletModel:ClearAllChildren()
-		if bullet.icon then
-			Kit.icon(bulletModel, bullet.icon, 66, UDim2.new(0.5, 0, 0, 42))
-		else
-			Models.show(bulletModel, Models.bullet(), UDim2.fromOffset(86, 62), UDim2.new(0.5, 0, 0, 44), "match", 0, -25)
-		end
+		Models.show(bulletModel, Models.of("Bullets", shownBullet), UDim2.fromOffset(92, 68), UDim2.new(0.5, 0, 0, 44), "match", 0, -25)
 	end
 end
 State.Changed:Connect(refresh)
@@ -253,21 +238,21 @@ refresh()
 local function smokes()
 	local left_ = player:GetAttribute("Smokes") or 0
 	smokeText.Text = "x" .. left_
-	smokeOff.Visible = left_ == 0
-	FX.bump(smokeCard)
+	controls.smoke.off.Visible = left_ == 0
+	FX.bump(controls.smoke.card)
 end
 player:GetAttributeChangedSignal("Smokes"):Connect(smokes)
 smokes()
 player:GetAttributeChangedSignal("Flying"):Connect(function()
 	if player:GetAttribute("Flying") then
 		Windows.close()
-		FX.bump(bulletCard)
+		FX.bump(controls.fire.card)
 	end
 	show()
 end)
 player:GetAttributeChangedSignal("Fuel"):Connect(function()
 	local left_ = player:GetAttribute("Fuel") or 0
-	fuelFill.Size = UDim2.fromScale(math.clamp(left_ / 6, 0, 1), 1)
+	fuelFill.Size = UDim2.fromScale(math.clamp(left_ / (player:GetAttribute("Tank") or 6), 0, 1), 1)
 	if fuelText then
 		fuelText.Text = string.format("%.1f", left_)
 	end
@@ -279,34 +264,43 @@ player:GetAttributeChangedSignal("Shout"):Connect(function()
 	end
 end)
 
-local function watchHealth(character: Model)
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	local function update()
-		local q = math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1)
-		FX.tween(healthFill, 0.2, { Size = UDim2.fromScale(q, 1) })
-		if healthText then
-			healthText.Text = tostring(math.ceil(humanoid.Health))
-		end
-		FX.bump(heart)
-	end
-	humanoid.HealthChanged:Connect(update)
-	update()
-end
-player.CharacterAdded:Connect(watchHealth)
-if player.Character then
-	task.spawn(watchHealth, player.Character)
-end
-
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 shout.Visible = false
 show()
+if player:GetAttribute("Map") then
+	whereAmI()
+end
 
-while true do -- test clock
-	task.wait(1)
-	if mode == "match" then
-		seconds = if seconds > 0 then seconds - 1 else 90
+-- Score, players and clock of the match, straight from the server
+local matches = ReplicatedStorage:WaitForChild("Matches")
+while true do
+	task.wait(0.1)
+	local index = player:GetAttribute("Map")
+	local g = if index then matches:FindFirstChild(tostring(index)) else nil
+	if g and mode == "match" then
+		local ffa = g:GetAttribute("Ffa")
+		local mine, best = player:GetAttribute("Rounds") or 0, 0
+		for _, other in Players:GetPlayers() do
+			if other ~= player and other:GetAttribute("Map") == index then
+				best = math.max(best, other:GetAttribute("Rounds") or 0)
+			end
+		end
+		for name, label in points do -- everyone for himself: left you, right the best of the others
+			local text = tostring(if ffa then (if name == "Blue" then mine else best) else g:GetAttribute(name) or 0)
+			if label.Text ~= text then
+				label.Text = text
+				FX.bump(label)
+			end
+			local size, left = g:GetAttribute(name .. "Size") or 0, g:GetAttribute(name .. "Left") or 0
+			for i, dot in lives[name] do
+				dot.Visible = i <= size
+				dot.BackgroundColor3 = if i <= left then Theme.Buttons[if name == "Blue" then "blue" else "red"][2] else hex("2b2e3b")
+			end
+		end
+		local seconds = math.max(0, math.ceil((g:GetAttribute("Ends") or 0) - workspace:GetServerTimeNow()))
 		timeText.Text = string.format("%d:%02d", seconds // 60, seconds % 60)
-		timeText.TextColor3 = if seconds <= 10 then hex("ff6b7d") else Color3.new(1, 1, 1)
+		timeText.TextColor3 = if seconds <= 10 and g:GetAttribute("Phase") == "Fight" then hex("ff6b7d") else Color3.new(1, 1, 1)
+		roundText.Text = if g:GetAttribute("Phase") == "Plan" then "GET READY" else "ROUND " .. (g:GetAttribute("Round") or 1)
 	end
 end

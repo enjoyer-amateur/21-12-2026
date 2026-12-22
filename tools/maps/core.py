@@ -49,11 +49,19 @@ class Nav:
         return best and best[1]
     def walk(s,start,back=False,goal=None):
         D={start:0.}; Pv={}; q=[(0.,start)]
+        if not hasattr(s,'lad'):
+            s.lad={}; s.badlad=[]
+            for l in getattr(s.m,'L',[]):
+                a=math.radians(l['r']); ux,uz=math.sin(a),math.cos(a); A=s.near(l['x']+ux*2.8,l['z']+uz*2.8,l['y'],4.6); B=s.near(l['x']-ux*3.4,l['z']-uz*3.4,l['y']+l['h'],3.6)
+                if not A or not B: s.badlad.append((round(l['x']),round(l['z']),round(l['y']),bool(A),bool(B))); continue
+                s.lad.setdefault(A,[]).append((B,l['h']*2)); s.lad.setdefault(B,[]).append((A,l['h']*2))
         while q:
             d,n=heapq.heappop(q)
             if n==goal: break
             if d>D[n]: continue
             r,c,y=n
+            for k,w in s.lad.get(n,()):
+                if d+w<D.get(k,1e9): D[k]=d+w; Pv[k]=n; heapq.heappush(q,(d+w,k))
             for dr,dc in((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)):
                 for a in s.nodes.get((r+dr,c+dc),()):
                     if abs(a-y)>2.3: continue

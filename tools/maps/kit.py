@@ -46,6 +46,12 @@ def hall(x,z,w,d,h,r=0,y=0,sides="DWDW",c="wall",roof="roof",dw=12,t=1.4):
         L+=at(px,pz,rr,0,q)
     if roof: L.append(box(0,0,w+2,d+2,1,roof,h,roof=True))
     return at(x,z,r,y,L)
+def ladder(x,z,y0,y1,face=0):
+    """Roblox truss you can climb. (x,z) = point of the edge it leans on, face = where it looks (0 = +z, 90 = +x). Its top is level with y1."""
+    a=math.radians(face); return dict(s="ladder",x=x+1.04*math.sin(a),z=z+1.04*math.cos(a),y=y0,h=y1-y0,r=face,c="ladder")
+def ladder_at(x,z,w,d,r,y0,y1,side="N",off=0,out=0):
+    """ladder on one side of a box w x d turned by r. off = along the wall, out = how far the edge stands out"""
+    lx,lz,f={"N":(off,-d/2-out,180),"S":(off,d/2+out,0),"E":(w/2+out,off,90),"W":(-w/2-out,off,-90)}[side]; dx,dz=turn(lx,lz,r); return ladder(x+dx,z+dz,y0,y1,f+r)
 # --- objects -----------------------------------------------------------------
 def container(x,z,r=0,c="cargo",y=0,open_=False):
     f=[box(sx*11.7,sz*4,.7,.7,9.1,"dark") for sx in(-1,1) for sz in(-1,1)]

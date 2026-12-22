@@ -5,6 +5,7 @@ local Catalog = require(script.Parent.Catalog)
 local FX = require(script.Parent.FX)
 local Kit = require(script.Parent.Kit)
 local Models = require(script.Parent.Models)
+local Skins = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Skins")) :: any
 local State = require(script.Parent.State)
 local Theme = require(script.Parent.Theme)
 
@@ -22,6 +23,7 @@ local center: Frame
 local shade: TextButton
 local burst: ImageLabel
 local toasts: Frame
+local ready = false
 Windows.OnPlay = nil :: ((number) -> ())?
 
 function Windows.commas(n: number): string
@@ -38,13 +40,13 @@ local commas = Windows.commas
 
 -- Small messages at the top ------------------------------------------------------
 function Windows.toast(text: string, icon: string, color: Color3?)
-	local width = #text * 12 + 74
+	local width = #text * 11 + 78
 	local slot = make("Frame", { Size = UDim2.fromOffset(width, 50), BackgroundTransparency = 1, LayoutOrder = math.floor(os.clock() * 100) % 1000000 }, toasts)
 	local note = make("Frame", { Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = color or Theme.Slate, ZIndex = 40 }, slot)
 	Kit.corner(note, 12)
 	Kit.stroke(note, 4)
 	Kit.icon(note, icon, 38, UDim2.new(0, 28, 0.5, 0), nil, 42)
-	Kit.text(note, text, 12, { Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(50, 1), ZIndex = 42 })
+	Kit.text(note, text, 13, { Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(50, 1), ZIndex = 42 })
 	FX.popIn(note, 0)
 	task.delay(2.4, function()
 		FX.tween(FX.scaleOf(note), 0.2, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
@@ -161,6 +163,10 @@ function Windows.toggle(id: string)
 	end
 end
 
+function Windows.isReady(): boolean
+	return ready
+end
+
 function Windows.isOpen(): boolean
 	return open ~= nil
 end
@@ -191,7 +197,7 @@ local function window(id: string, title: string, iconName: string, a: Color3, b:
 		badge.Rotation = -6 + (if q < 0.6 then math.sin(q * 21) * 9 * (1 - q / 0.6) else 0)
 	end)
 	Kit.title(header, title, 32, WHITE, a:Lerp(WHITE, 0.35), { Size = UDim2.new(1, -230, 0, 70), Position = UDim2.fromOffset(132, 5), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9 })
-	Kit.button(header, { size = Vector2.new(58, 60), position = UDim2.new(1, -14, 0, 10), anchor = Vector2.new(1, 0), color = "red", icon = "close", iconSize = 42, group = id, onClick = Windows.close }).Parent.ZIndex = 10
+	Kit.button(header, { size = Vector2.new(58, 60), position = UDim2.new(1, -14, 0, 10), anchor = Vector2.new(1, 0), color = "red", text = "X", textSize = 24, group = id, onClick = Windows.close }).Parent.ZIndex = 10
 
 	local top = if tabs then 134 else 100
 	local body = make("Frame", { Name = "Body", Position = UDim2.fromOffset(18, top), Size = UDim2.new(1, -36, 1, -top - 18), BackgroundColor3 = Theme.Well, ZIndex = 3 }, panel)
@@ -206,7 +212,7 @@ local function window(id: string, title: string, iconName: string, a: Color3, b:
 		make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14), PaddingRight = UDim.new(0, 16) }, frame)
 		local pane: Pane = { frame = frame, cards = {}, tab = nil, tabFill = nil }
 		if tabs then
-			local width = #text * 12 + 58
+			local width = #text * 11 + 66
 			local button = make("TextButton", { Name = "Tab " .. text, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(width, 48), Position = UDim2.fromOffset(x, 94), BackgroundColor3 = Theme.Row, ZIndex = 2 }, panel)
 			Kit.corner(button, 10)
 			Kit.stroke(button, 4)
@@ -214,8 +220,8 @@ local function window(id: string, title: string, iconName: string, a: Color3, b:
 			Kit.corner(fill, 10)
 			Kit.gradient(fill, a, b)
 			Kit.tile(fill, "halftone", 16, 0.7, 10, 2)
-			Kit.icon(button, icon, 28, UDim2.fromOffset(24, 20))
-			Kit.text(button, text, 12, { Size = UDim2.new(1, -44, 0, 40), Position = UDim2.fromOffset(40, 1) })
+			Kit.icon(button, icon, 28, UDim2.fromOffset(26, 20))
+			Kit.text(button, text, 13, { Size = UDim2.new(1, -52, 0, 40), Position = UDim2.fromOffset(46, 0), TextXAlignment = Enum.TextXAlignment.Left })
 			button.Activated:Connect(function()
 				showPane(result, name)
 			end)
@@ -235,20 +241,10 @@ end
 
 -- Items ---------------------------------------------------------------------------------
 local function preview(parent: Instance, kind: string, item: any, size: UDim2, position: UDim2, group: string, turn: number): (() -> ())?
-	if item.icon then
-		Kit.icon(parent, item.icon, size.Y.Offset, position)
-		return nil
-	end
-	local model, yaw = nil, 0
-	if kind == "Rifles" then
-		model = Models.rifle(item.colors)
-		yaw = -14
-	elseif kind == "Players" then
-		model = Models.player(item.colors)
-		yaw = 200
-	else
-		model = Models.bullet()
-		yaw = -25
+	local model = if item.dressed then Models.of("Players", item.id) else Models.of(kind, item.id)
+	local yaw = if kind == "Rifles" then -14 elseif kind == "Players" or kind == "Auras" then 200 else -25
+	if kind == "Auras" then
+		Models.aura(parent, item.id, size, position, group)
 	end
 	local _, stop = Models.show(parent, model, size, position, group, turn, yaw)
 	return stop
@@ -263,15 +259,17 @@ local function buyCard(pane: Pane, kind: string, item: any, order: number, group
 	local a, b = itemColors(item)
 	local card, face = Kit.card(pane.frame, a, b, order, slotSize, slotPosition)
 	table.insert(pane.cards, card)
-	if item.rarity == "Legendary" or item.rarity == "Mythic" then
+	if item.rarity == "Legendary" or item.rarity == "Mythic" or item.set then
 		Kit.gleam(face, 12, group, 4.4)
 	end
-	preview(face, kind, item, UDim2.fromOffset(176, 82), UDim2.new(0.5, 0, 0, 50), group, 0)
-	Kit.text(face, item.name, 12, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 95) })
-	Kit.rarity(face, item.rarity, UDim2.new(0.5, 0, 0, 117), nil, group)
+	preview(face, kind, item, UDim2.fromOffset(170, 78), UDim2.new(0.5, 0, 0, 72), group, 0)
+	Kit.text(face, item.name, 14, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 113) })
+	Kit.rarity(face, item.rarity, UDim2.fromOffset(8, 8), Vector2.zero, group)
 	local bottom = UDim2.new(0.5, 0, 1, -8)
-	local buy = Kit.button(face, { size = Vector2.new(150, 42), position = bottom, anchor = Vector2.new(0.5, 1), color = "green", icon = if item.gems then "gem" else "coin", text = commas(item.gems or item.price), textSize = 12, iconSize = 28, group = group, onClick = function(button)
-		if State.buy(item) then
+	local buy = Kit.button(face, { size = Vector2.new(150, 42), position = bottom, anchor = Vector2.new(0.5, 1), color = if item.set then "gold" else "green", icon = if item.set then "robux" elseif item.gems then "gem" else "coin", text = if item.set then "IN A SET" else commas(item.gems or item.price), textSize = if item.set then 11 else 14, iconSize = 28, group = group, onClick = function(button)
+		if item.set then
+			Windows.open("Shop", "featured")
+		elseif State.buy(item) then
 			Windows.sparkle(button, "star", 14)
 			Windows.toast("NEW: " .. item.name, "check", hex("1d6b2a"))
 		else
@@ -279,11 +277,18 @@ local function buyCard(pane: Pane, kind: string, item: any, order: number, group
 			Windows.toast(if item.gems then "NOT ENOUGH GEMS" else "NOT ENOUGH COINS", if item.gems then "gem" else "coin", hex("8a1730"))
 		end
 	end })
-	local owned = Kit.text(face, "OWNED", 13, { Size = UDim2.new(1, 0, 0, 42), Position = UDim2.new(0, 0, 1, -50) })
+	local wear = Kit.button(face, { size = Vector2.new(150, 42), position = bottom, anchor = Vector2.new(0.5, 1), color = "blue", text = "WEAR", textSize = 14, group = group, onClick = function(button)
+		State.Equipped[kind] = item.id
+		State.fire()
+		Windows.sparkle(button, "star", 10)
+	end })
+	local owned = Kit.text(face, "EQUIPPED", 13, { Size = UDim2.new(1, 0, 0, 42), Position = UDim2.new(0, 0, 1, -50), TextColor3 = hex("a6ff8a") })
 	local function refresh()
-		local has = State.Owned[item.id] == true;
-		(buy.Parent :: GuiObject).Visible = not has
-		owned.Visible = has
+		local has = State.has(item);
+		local on = State.Equipped[kind] == item.id;
+		(buy.Parent :: GuiObject).Visible = not has;
+		(wear.Parent :: GuiObject).Visible = has and not on
+		owned.Visible = has and on
 	end
 	State.Changed:Connect(refresh)
 	refresh()
@@ -304,37 +309,52 @@ local function soon()
 end
 
 local function buildShop()
-	local w = window("Shop", "SHOP", "shop", hex("ffe14d"), hex("ff6a00"), { { "featured", "FEATURED", "star" }, { "rifles", "RIFLES", "target" }, { "bullets", "BULLETS", "rocket" }, { "coins", "COINS", "coin" } })
+	local w = window("Shop", "SHOP", "shop", hex("ffe14d"), hex("ff6a00"), { { "featured", "OFFERS", "robux" }, { "rifles", "RIFLES", "target" }, { "bullets", "BULLETS", "rocket" }, { "skins", "SKINS", "player" }, { "auras", "AURAS", "star" }, { "coins", "COINS", "coin" } })
 	local pane = w.panes.featured
-	local card, banner = Kit.card(pane.frame, hex("ffb800"), hex("ff3b6b"), 0, UDim2.fromOffset(823, 154))
-	table.insert(pane.cards, card)
-	local rain = make("CanvasGroup", { Name = "Falling", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 0.45, ZIndex = 4 }, banner)
-	Kit.corner(rain, 12)
-	for i = 1, 9 do
-		local drop = Kit.icon(rain, ({ "coin", "gem", "star" })[i % 3 + 1], 26 + i % 3 * 6, UDim2.fromScale((i - 0.5) / 9, 0))
-		local speed, offset, spin = 0.13 + (i * 37 % 10) * 0.008, (i * 53 % 17) / 17, if i % 2 == 0 then 50 else -50
-		FX.loop("Shop", function(t)
-			drop.Position = UDim2.fromScale((i - 0.5) / 9, (t * speed + offset) % 1 * 1.5 - 0.25)
-			drop.Rotation = t * spin % 360
-		end)
+	for i, offer in State.Offers :: { any } do
+		local c = Skins.Auras[offer.id]
+		local card, face = Kit.card(pane.frame, c[2], c[3]:Lerp(Color3.new(), 0.45), i, UDim2.fromOffset(264, 352), UDim2.fromOffset((i - 1) * 279, 0))
+		table.insert(pane.cards, card)
+		Kit.gleam(face, 12, "Shop", 3.4 + i * 0.5)
+		-- you in the outfit, burning, the rifle and the bullet below
+		preview(face, "Auras", { id = offer.id, dressed = true }, UDim2.fromOffset(210, 190), UDim2.new(0.5, 0, 0, 128), "Shop", 0)
+		preview(face, "Rifles", { id = offer.id }, UDim2.fromOffset(176, 74), UDim2.new(0.5, -34, 0, 238), "Shop", 0)
+		preview(face, "Bullets", { id = offer.id }, UDim2.fromOffset(84, 60), UDim2.new(1, -46, 0, 238), "Shop", 0)
+		Kit.text(face, offer.name, 14, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 10), ZIndex = 8 })
+		Kit.text(face, "rifle + bullet + outfit + aura", 15, { FontFace = Theme.Body, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 268), ZIndex = 8 })
+		local buy: GuiButton
+		buy = Kit.button(face, { size = Vector2.new(200, 50), position = UDim2.new(0.5, 0, 1, -10), anchor = Vector2.new(0.5, 1), color = "green", icon = "robux", text = tostring(offer.robux), textSize = 18, iconSize = 34, group = "Shop", gleam = true, onClick = function(button)
+			local answer = State.buySet(offer.id)
+			if answer == "bought" then
+				State.wearSet(offer.id)
+				Windows.sparkle(button, "star", 14)
+				Windows.toast(offer.name .. " ON", "check", hex("1d6b2a"))
+			elseif answer == "test" then
+				Windows.sparkle(button, "star", 20)
+				Windows.toast("STUDIO TEST: UNLOCKED", "check", hex("1d6b2a"))
+			elseif answer == "soon" then
+				soon()
+			end
+		end })
+		local label = buy:FindFirstChildWhichIsA("TextLabel", true)
+		local function refresh()
+			if label then
+				label.Text = if State.Owned["Rifles" .. offer.id] then "WEAR" else tostring(offer.robux)
+			end
+		end
+		State.Changed:Connect(refresh)
+		refresh()
 	end
-	local rays = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(136, 77), Size = UDim2.fromOffset(200, 200), ImageTransparency = 0.45, ZIndex = 4 }, banner)
-	Art.texture(rays, "rays")
-	FX.loop("Shop", function(t)
-		rays.Rotation = t * 18 % 360
-	end)
-	Models.show(banner, Models.rifle(find("Rifles", "lava").colors), UDim2.fromOffset(250, 130), UDim2.fromOffset(136, 77), "Shop", 0, -14)
-	Kit.title(banner, "STARTER PACK", 26, WHITE, hex("ffe066"), { Size = UDim2.fromOffset(350, 40), Position = UDim2.fromOffset(276, 26), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7 })
-	Kit.text(banner, "LAVA LINE rifle  +  3,000 coins  +  100 gems", 19, { FontFace = Theme.Body, Size = UDim2.fromOffset(380, 30), Position = UDim2.fromOffset(276, 82), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7 })
-	Kit.button(banner, { size = Vector2.new(142, 62), position = UDim2.new(1, -18, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "green", icon = "robux", text = "99", textSize = 20, iconSize = 38, group = "Shop", gleam = true, onClick = soon })
-	Kit.text(pane.frame, "TODAY'S PICKS", 14, { Size = UDim2.fromOffset(300, 20), Position = UDim2.fromOffset(2, 176), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.Yellow })
-	for i, pick in { { "Rifles", "frost" }, { "Bullets", "banana" }, { "Bullets", "bolt" }, { "Rifles", "gold" } } do
-		buyCard(pane, pick[1], find(pick[1], pick[2]), i, "Shop", UDim2.fromOffset(194, 190), UDim2.fromOffset((i - 1) * 209, 206))
+	Kit.text(pane.frame, "TODAY'S PICKS", 14, { Size = UDim2.fromOffset(300, 20), Position = UDim2.fromOffset(2, 370), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.Yellow })
+	for i, pick in { { "Rifles", "dragon" }, { "Bullets", "phoenix" }, { "Players", "shadow" }, { "Auras", "inferno" } } do
+		buyCard(pane, pick[1], find(pick[1], pick[2]), i + 3, "Shop", UDim2.fromOffset(194, 190), UDim2.fromOffset((i - 1) * 209, 400))
 	end
-	for name, kind in { rifles = "Rifles", bullets = "Bullets" } do
+	for name, kind in { rifles = "Rifles", bullets = "Bullets", skins = "Players", auras = "Auras" } do
 		grid(w.panes[name], Vector2.new(194, 190), 15)
 		for i, item in (Catalog :: any)[kind] do
-			buyCard(w.panes[name], kind, item, i, "Shop")
+			if item.id ~= "none" then
+				buyCard(w.panes[name], kind, item, i, "Shop")
+			end
 		end
 	end
 	grid(w.panes.coins, Vector2.new(194, 190), 15)
@@ -357,7 +377,7 @@ local function buildShop()
 end
 
 local function buildCollection()
-	local w = window("Collection", "COLLECTION", "collection", hex("d68bff"), hex("7c22d6"), { { "Rifles", "RIFLES", "target" }, { "Bullets", "BULLETS", "rocket" }, { "Players", "SKINS", "player" } })
+	local w = window("Collection", "COLLECTION", "collection", hex("d68bff"), hex("7c22d6"), { { "Rifles", "RIFLES", "target" }, { "Bullets", "BULLETS", "rocket" }, { "Players", "SKINS", "player" }, { "Auras", "AURAS", "star" } })
 	-- Right side: the chosen item, turning slowly
 	local detail = Kit.panel(w.body, UDim2.new(0, 238, 1, -24), UDim2.new(1, -250, 0, 12), 12, Theme.Slate, "weld")
 	detail.ZIndex = 6
@@ -389,7 +409,7 @@ local function buildCollection()
 	end)
 	action("on", "EQUIPPED", "grey", "check", function() end)
 	action("shop", "GET IT", "gold", "shop", function()
-		Windows.open("Shop", if w.shown == "Bullets" then "bullets" else "rifles")
+		Windows.open("Shop", if (find(w.shown, selected[w.shown]) or {}).set then "featured" else (({ Rifles = "rifles", Bullets = "bullets", Players = "skins", Auras = "auras" } :: any)[w.shown]))
 	end)
 	local shownItem = ""
 	refreshDetail = function()
@@ -398,13 +418,13 @@ local function buildCollection()
 		if not item then
 			return
 		end
-		if shownItem ~= item.id then
-			shownItem = item.id
+		if shownItem ~= kind .. item.id then
+			shownItem = kind .. item.id
 			if stop then
 				stop()
 			end
 			holder:ClearAllChildren()
-			local size = if kind == "Players" then UDim2.fromOffset(150, 176) elseif item.icon then UDim2.fromOffset(130, 130) else UDim2.fromOffset(206, 150)
+			local size = if kind == "Players" or kind == "Auras" then UDim2.fromOffset(150, 176) else UDim2.fromOffset(206, 150)
 			stop = preview(holder, kind, item, size, UDim2.fromScale(0.5, 0.5), "Collection", 26)
 			local a, b = itemColors(item)
 			stageFill.Color = ColorSequence.new(a, b)
@@ -413,7 +433,7 @@ local function buildCollection()
 			Kit.rarity(tagHolder, item.rarity, UDim2.fromScale(0.5, 0))
 			FX.bump(stage)
 		end
-		local has, on = State.Owned[item.id] == true, State.Equipped[kind] == item.id
+		local has, on = State.has(item), State.Equipped[kind] == item.id
 		buttons.equip.Visible = has and not on
 		buttons.on.Visible = on
 		buttons.shop.Visible = not has
@@ -430,18 +450,18 @@ local function buildCollection()
 			local a, b = itemColors(item)
 			local card, face = Kit.card(pane.frame, a, b, i)
 			table.insert(pane.cards, card)
-			preview(face, kind, item, UDim2.fromOffset(150, 84), UDim2.new(0.5, 0, 0, 52), "Collection", 0)
-			Kit.text(face, item.name, 11, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 101) })
-			Kit.rarity(face, item.rarity, UDim2.new(0.5, 0, 0, 121))
+			preview(face, kind, item, UDim2.fromOffset(150, 80), UDim2.new(0.5, 0, 0, 74), "Collection", 0)
+			Kit.text(face, item.name, 13, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 119) })
+			Kit.rarity(face, item.rarity, UDim2.fromOffset(10, 10), Vector2.zero)
 			local chosen = Kit.stroke(make("Frame", { Name = "Chosen", Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), BackgroundTransparency = 1, ZIndex = 8 }, face), 3, WHITE)
 			Kit.corner(chosen.Parent :: Instance, 9)
 			local tick = Kit.icon(face, "check", 36, UDim2.new(1, -12, 0, 12), nil, 9)
 			local lock = make("Frame", { Name = "Locked", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.45, ZIndex = 7 }, face)
 			Kit.corner(lock, 12)
-			Kit.icon(lock, "lock", 44, UDim2.new(0.5, 0, 0, 52), nil, 8)
+			Kit.icon(lock, "lock", 44, UDim2.new(0.5, 0, 0, 74), nil, 8)
 			local hit = make("TextButton", { Name = "Pick", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 }, face)
 			local function refresh()
-				lock.Visible = State.Owned[item.id] ~= true
+				lock.Visible = not State.has(item)
 				tick.Visible = State.Equipped[kind] == item.id;
 				(chosen.Parent :: GuiObject).Visible = selected[kind] == item.id
 			end
@@ -469,10 +489,10 @@ local function reward(parent: Instance, coins: number?, gems: number?, y: number
 		table.insert(list, { "gem", commas(gems) })
 	end
 	for i, entry in list do
-		local width = 34 + #entry[2] * 13
+		local width = 38 + #entry[2] * 12 + 4
 		local x = if #list == 1 then 0 else (i - 1.5) * 150
-		Kit.icon(parent, entry[1], 32, UDim2.new(0.5, x - width / 2 + 14, 0, y))
-		Kit.text(parent, entry[2], 13, { Size = UDim2.fromOffset(#entry[2] * 13, 20), Position = UDim2.new(0.5, x - width / 2 + 34, 0, y - 9) })
+		Kit.icon(parent, entry[1], 32, UDim2.new(0.5, x - width / 2 + 16, 0, y))
+		Kit.text(parent, entry[2], 13, { Size = UDim2.fromOffset(#entry[2] * 12 + 4, 20), Position = UDim2.new(0.5, x - width / 2 + 38, 0, y - 10), TextXAlignment = Enum.TextXAlignment.Left })
 	end
 end
 
@@ -645,9 +665,16 @@ local function buildPlay(maps: { any })
 			fill.Rotation = 0
 			FX.rainbow("Play", fill)
 		end
-		Kit.icon(face, iconName, 86, UDim2.new(0.5, 0, 0, 58))
+		if rainbow then
+			Kit.icon(face, iconName, 86, UDim2.new(0.5, 0, 0, 58))
+		else
+			local picture = make("ImageLabel", { Name = "Picture", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(172, 97), BackgroundColor3 = b, ZIndex = 5 }, face)
+			Kit.corner(picture, 8)
+			Kit.stroke(picture, 3)
+			Art.map(picture, name)
+		end
 		Kit.text(face, string.upper(name), 13, { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 108) })
-		Kit.text(face, tag, 15, { FontFace = Theme.Body, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 130) })
+		Kit.text(face, tag, 17, { FontFace = Theme.Body, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 130) })
 		Kit.button(face, { size = Vector2.new(150, 44), position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1), color = if rainbow then "gold" else "green", text = "PLAY", textSize = 15, group = "Play", onClick = function()
 			Windows.close()
 			if Windows.OnPlay then
@@ -664,7 +691,7 @@ end
 
 function Windows.build(screen: ScreenGui, maps: { any })
 	gui = screen
-	shade = make("TextButton", { Name = "Shade", Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 1, 200), Position = UDim2.fromOffset(0, -100), BackgroundColor3 = hex("060e1e"), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, screen)
+	shade = make("TextButton", { Name = "Shade", Modal = true, Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 1, 200), Position = UDim2.fromOffset(0, -100), BackgroundColor3 = hex("060e1e"), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, screen)
 	shade.Activated:Connect(Windows.close)
 	center = Kit.area(screen, "Windows", Vector2.new(0.5, 0.5), Vector2.new(0, 14), Vector2.new(900, 590))
 	center.ZIndex = 30
@@ -681,6 +708,7 @@ function Windows.build(screen: ScreenGui, maps: { any })
 	buildDaily()
 	buildRanks()
 	buildSettings()
+	ready = true
 end
 
 return Windows

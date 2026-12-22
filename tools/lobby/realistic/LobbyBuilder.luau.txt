@@ -1,0 +1,172 @@
+--!strict
+-- Builds the lobby from LobbyData when the server starts: ground from terrain, everything else from parts.
+local Config = require(script.Parent.LobbyConfig)
+local Data = require(script.Parent.LobbyData) :: any
+local M = Enum.Material
+local Builder = {}
+
+local MATERIALS: { [string]: Enum.Material } = {
+	pave = M.Concrete, pave2 = M.Concrete, curb = M.Concrete, stoneb = M.Concrete, plaster = M.Plaster, asphalt = M.Asphalt,
+	wood = M.WoodPlanks, woodd = M.Wood, trunk = M.Wood, roofd = M.Metal, steel = M.Metal, gold = M.Metal, heli1 = M.Metal,
+	pane = M.Glass, gem = M.Glass, hedge = M.LeafyGrass, leaf = M.LeafyGrass, leaf2 = M.LeafyGrass, pine = M.LeafyGrass,
+	cliff = M.Slate, flag = M.Fabric, aHall = M.Fabric, paper = M.SmoothPlastic,
+}
+local CLEAR: { [string]: number } = { pane = 0.6, gem = 0.15, clear = 1 }
+local GROUND: { [string]: Enum.Material } = { grass = M.Grass, hill = M.Grass, cliff = M.Rock, water = M.Water }
+local STAND = CFrame.Angles(0, 0, math.pi / 2)
+
+local function buildParts(model: Model)
+	for i, p in Data.Parts do
+		local shape, x, y, z, w, h, d, turn, color, kind = table.unpack(p)
+		local cf = CFrame.new(Config.Origin + Vector3.new(x, y, z)) * CFrame.Angles(0, math.rad(turn), 0)
+		local part: BasePart
+		if shape == 3 then
+			part = Instance.new("WedgePart")
+			part.Size = Vector3.new(w, h, d)
+			cf *= CFrame.Angles(0, math.pi, 0)
+		else
+			local block = Instance.new("Part")
+			block.Size = Vector3.new(w, h, d)
+			if shape == 2 then
+				block.Shape = Enum.PartType.Cylinder
+				block.Size = Vector3.new(h, w, d)
+				cf *= STAND
+			elseif shape == 4 then
+				block.Shape = Enum.PartType.Cylinder
+			elseif shape == 5 then
+				block.Shape = Enum.PartType.Ball
+			end
+			part = block
+		end
+		local name = Data.Kinds[color]
+		part.Name = name
+		part.Anchored = true
+		part.CFrame = cf
+		part.Color = Color3.fromHex(Data.Colors[color])
+		part.Material = MATERIALS[name] or M.SmoothPlastic
+		part.Transparency = CLEAR[name] or 0
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		if kind ~= 0 then
+			part.CanTouch = false
+			part.CanQuery = false
+			part.CanCollide = kind == 3
+			part.CastShadow = kind == 1
+		end
+		if name == "lamp" and w == 1 and d > 5 then -- ceiling lights
+			local light = Instance.new("SurfaceLight")
+			light.Face = Enum.NormalId.Bottom
+			light.Angle = 130
+			light.Range = 24
+			light.Brightness = 0.9
+			light.Color = Color3.fromRGB(255, 232, 200)
+			light.Parent = part
+		end
+		part.Parent = model
+		if i % 400 == 0 then
+			task.wait()
+		end
+	end
+end
+
+local function buildSigns(model: Model)
+	for _, s in Data.Signs do
+		local x, y, z, w, h, turn, text = table.unpack(s)
+		local plate = Instance.new("Part")
+		plate.Name = "SignText"
+		plate.Anchored = true
+		plate.CanCollide = false
+		plate.CanQuery = false
+		plate.CanTouch = false
+		plate.CastShadow = false
+		plate.Transparency = 1
+		plate.Size = Vector3.new(w, h, 0.05)
+		plate.CFrame = CFrame.new(Config.Origin + Vector3.new(x, y, z)) * CFrame.Angles(0, math.rad(turn), 0)
+		plate.Parent = model
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Back
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 24
+		gui.LightInfluence = 0.2
+		gui.Parent = plate
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.fromScale(0.5, 0.5)
+		label.Size = UDim2.fromScale(0.88, 0.62)
+		label.Text = text
+		label.TextScaled = true
+		label.FontFace = Font.new("rbxasset://fonts/families/BuilderExtended.json", Enum.FontWeight.Bold)
+		label.TextColor3 = Color3.fromRGB(240, 236, 226)
+		label.Parent = gui
+	end
+end
+
+local function buildGround()
+	local terrain = workspace.Terrain
+	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(116, 142, 88))
+	-- The surface of terrain ends up 2 studs above the block you fill, so everything goes 2.1 lower
+	for _, t in Data.Terrain do
+		local at = CFrame.new(Config.Origin + Vector3.new(t[2], t[3] - 2.1, t[4]))
+		local material = GROUND[t[8]]
+		if t[1] == "box" then
+			terrain:FillBlock(at, Vector3.new(t[5], t[6], t[7]), material)
+		elseif t[1] == "ball" then
+			terrain:FillBall(at.Position, t[5] / 2, material)
+		else -- lake: dig, then fill to just below the grass
+			local middle = Config.Origin + Vector3.new(t[2], 0, t[4])
+			terrain:FillCylinder(CFrame.new(middle), 16, t[5] / 2, M.Air)
+			terrain:FillCylinder(CFrame.new(middle - Vector3.new(0, 5.5, 0)), 6, t[5] / 2, material)
+		end
+	end
+end
+
+local function buildPlatform(model: Model)
+	local pad = Instance.new("Model")
+	pad.Name = "Pad"
+	for i = 1, 3 do
+		local tile = Instance.new("Part")
+		tile.Name = "Tile" .. i
+		tile.Shape = Enum.PartType.Cylinder
+		tile.Anchored = true
+		tile.CanCollide = false
+		tile.CanQuery = false
+		tile.CanTouch = false
+		tile.CastShadow = false
+		tile.Material = M.SmoothPlastic
+		tile.Size = Vector3.new(0.16, Config.TileRadius * 2, Config.TileRadius * 2)
+		tile.CFrame = Config.tile(i) * STAND
+		tile.Parent = pad
+	end
+	pad.Parent = model
+end
+
+local function buildSpawns(model: Model)
+	for i = 1, 5 do
+		local spot = Instance.new("SpawnLocation")
+		spot.Anchored = true
+		spot.CanCollide = false
+		spot.CanQuery = false
+		spot.Transparency = 1
+		spot.Neutral = true
+		spot.Duration = 0
+		spot.Size = Vector3.new(6, 1, 6)
+		spot.CFrame = Config.Spawn * CFrame.new((i - 3) * 7, 0.6, 0)
+		spot.Parent = model
+	end
+end
+
+function Builder.build(): Model
+	local model = Instance.new("Model")
+	model.Name = "Lobby"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	buildSpawns(model)
+	buildGround()
+	buildParts(model)
+	buildSigns(model)
+	buildPlatform(model)
+	model.Parent = workspace
+	return model
+end
+
+return Builder

@@ -87,4 +87,41 @@ function Art.texture(image: ImageLabel, name: string)
 	end
 end
 
+-- Pictures of the maps, unpacked when they are needed the first time
+local maps: { [string]: Content } = {}
+local rawMaps: buffer? = nil
+function Art.map(image: ImageLabel, name: string)
+	if not maps[name] then
+		local folder = ReplicatedStorage.Shared:WaitForChild("MapPictures")
+		local index = (require :: any)(folder:WaitForChild("Index"))
+		local ok, problem = pcall(function()
+			if not rawMaps then
+				local text = {}
+				for i = 1, index.Files do
+					text[i] = (require :: any)(folder:WaitForChild("Data" .. i))
+				end
+				rawMaps = EncodingService:DecompressBuffer(EncodingService:Base64Decode(buffer.fromstring(table.concat(text))), Enum.CompressionAlgorithm.Zstd)
+			end
+			local raw = rawMaps :: buffer
+			local count, head = index.Width * index.Height, index.Colors * 3
+			local base = (table.find(index.Names, name) :: number - 1) * (count + head)
+			local colors = {}
+			for c = 0, index.Colors - 1 do
+				local at = base + c * 3
+				colors[c] = buffer.readu8(raw, at) + buffer.readu8(raw, at + 1) * 256 + buffer.readu8(raw, at + 2) * 65536 + 4278190080
+			end
+			local pixels = buffer.create(count * 4)
+			for i = 0, count - 1 do
+				buffer.writeu32(pixels, i * 4, colors[buffer.readu8(raw, base + head + i)])
+			end
+			maps[name] = toContent(index.Width, index.Height, pixels)
+		end)
+		if not ok then
+			warn("Map picture " .. name .. ": " .. tostring(problem))
+			return
+		end
+	end
+	image.ImageContent = maps[name]
+end
+
 return Art

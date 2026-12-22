@@ -88,18 +88,20 @@ end
 function Kit.text(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
 	local label = make("TextLabel", {
 		Name = "Text", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = text, TextSize = size,
-		FontFace = Theme.Pixel, TextColor3 = Color3.new(1, 1, 1), ZIndex = 6,
+		FontFace = Theme.Main, TextColor3 = Color3.new(1, 1, 1), ZIndex = 6,
 	}, parent)
 	for key, value in props or {} do
 		(label :: any)[key] = value
 	end
-	if not (props and props.TextStrokeTransparency) and label.FontFace == Theme.Pixel then
+	if label.FontFace == Theme.Main then
+		label.TextSize = math.round(size * Theme.TextScale)
+		label.Position += UDim2.fromOffset(0, math.round(label.TextSize * Theme.TextShift))
 		Kit.stroke(label, math.clamp(size * 0.17, 1.5, 6), nil, true)
 	end
 	return label
 end
 
--- Big pixel title with a hard shadow and a two-colour (or rainbow) fill
+-- Big title with a hard shadow and a two-colour (or rainbow) fill
 function Kit.title(parent: Instance, text: string, size: number, a: Color3, b: Color3, props: { [string]: any }?, rainbowGroup: string?): TextLabel
 	local shadow = Kit.text(parent, text, size, props)
 	shadow.Name = "Shadow"
@@ -217,14 +219,14 @@ function Kit.button(parent: Instance, o: ButtonOptions): (TextButton, TextLabel?
 	local size = o.iconSize or 30
 	if o.icon and o.text then
 		local textSize = o.textSize or 14
-		local width = #o.text * textSize
-		local total = size + 6 + width
+		local width = #o.text * textSize * Theme.CharWidth + 6
+		local total = size + 8 + width
 		icon = Kit.icon(face, o.icon, size, UDim2.new(0.5, -total / 2 + size / 2, 0.5, 0))
-		label = Kit.text(face, o.text, textSize, { Size = UDim2.new(0, width, 1, 0), Position = UDim2.new(0.5, -total / 2 + size + 6, 0, 1) })
+		label = Kit.text(face, o.text, textSize, { Size = UDim2.new(0, width, 1, 0), Position = UDim2.new(0.5, -total / 2 + size + 8, 0, 0) })
 	elseif o.icon then
 		icon = Kit.icon(face, o.icon, size, UDim2.fromScale(0.5, 0.5))
 	elseif o.text then
-		label = Kit.text(face, o.text, o.textSize or 14, { Position = UDim2.fromOffset(0, 1) })
+		label = Kit.text(face, o.text, o.textSize or 14)
 	end
 	press(button, face, icon)
 	if o.onClick then
@@ -235,9 +237,25 @@ function Kit.button(parent: Instance, o: ButtonOptions): (TextButton, TextLabel?
 	return button, label
 end
 
--- Square menu brick: rainbow rim that turns, soft glow, slow sun rays inside
-function Kit.menuButton(parent: Instance, name: string, iconName: string, a: Color3, b: Color3, position: UDim2, onClick: () -> ()): TextButton
-	local holder = make("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromOffset(108, 108), Position = position, ZIndex = 3 }, parent)
+-- Only a picture you can press, no brick behind it. It turns a little when you point at it.
+function Kit.iconButton(parent: Instance, name: string, iconName: string, size: number, onClick: () -> ()): TextButton
+	local holder = make("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size), ZIndex = 3 }, parent)
+	local button = make("TextButton", { Name = "Button", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, holder)
+	local icon = Kit.icon(button, iconName, size, UDim2.fromScale(0.5, 0.5))
+	press(button, icon)
+	button.MouseEnter:Connect(function()
+		FX.tween(icon, 0.35, { Rotation = 45 }, Enum.EasingStyle.Back)
+	end)
+	button.MouseLeave:Connect(function()
+		FX.tween(icon, 0.25, { Rotation = 0 })
+	end)
+	button.Activated:Connect(onClick)
+	return button
+end
+
+-- Menu brick: rainbow rim that turns, soft glow, slow sun rays inside. A wide one has its name next to the picture.
+function Kit.menuButton(parent: Instance, name: string, iconName: string, a: Color3, b: Color3, position: UDim2, onClick: () -> (), wide: number?): TextButton
+	local holder = make("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromOffset(wide or 108, if wide then 92 else 108), Position = position, ZIndex = 3 }, parent)
 	local button = make("TextButton", { Name = "Button", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3 }, holder)
 	Kit.corner(button, 20)
 	Kit.stroke(button, 4)
@@ -247,12 +265,16 @@ function Kit.menuButton(parent: Instance, name: string, iconName: string, a: Col
 	Kit.corner(face, 13)
 	Kit.stroke(face, 3)
 	Kit.gradient(face, a, b)
-	local rays = make("ImageLabel", { Name = "Rays", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(1, 1), ImageTransparency = 0.35, ZIndex = 3 }, face)
+	local rays = make("ImageLabel", { Name = "Rays", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = if wide then UDim2.new(0, 54, 0.5, 0) else UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(92, 92), ImageTransparency = 0.35, ZIndex = 3 }, face)
 	Art.texture(rays, "rays")
 	Kit.tile(face, "stud", 23, 0.35, 13, 3)
 	shine(face, 13, 4)
-	local icon = Kit.icon(button, iconName, 74, UDim2.new(0.5, 0, 0, 40), nil, 6)
-	Kit.text(button, name, if #name > 8 then 10 else 12, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 1, -29), ZIndex = 7 })
+	local icon = Kit.icon(button, iconName, 70, if wide then UDim2.new(0, 62, 0.5, 0) else UDim2.new(0.5, 0, 0, 44), nil, 6)
+	if wide then
+		Kit.text(button, name, 20, { Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(100, 0), ZIndex = 7 })
+	else
+		Kit.text(button, name, if #name > 7 then 11 else 13, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -33), ZIndex = 7 })
+	end
 	FX.loop("hud", function(t)
 		rim.Rotation = t * 90 % 360
 		halo.Rotation = rim.Rotation
@@ -302,7 +324,7 @@ end
 
 function Kit.rarity(parent: Instance, name: string, position: UDim2, anchor: Vector2?, group: string?): Frame
 	local color = Theme.Rarity[name]
-	local tag = make("Frame", { Name = "Rarity", Size = UDim2.fromOffset(#name * 10 + 18, 22), Position = position, AnchorPoint = anchor or Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 6 }, parent)
+	local tag = make("Frame", { Name = "Rarity", Size = UDim2.fromOffset(#name * 9 + 20, 24), Position = position, AnchorPoint = anchor or Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 6 }, parent)
 	Kit.corner(tag, 7)
 	Kit.stroke(tag, 3)
 	local gradient = Kit.gradient(tag, color[1], color[2])
@@ -321,7 +343,7 @@ function Kit.bar(parent: Instance, size: UDim2, position: UDim2, a: Color3, b: C
 	local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(value, 0, 1), 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 5 }, back)
 	Kit.corner(fill, 7)
 	Kit.gradient(fill, a, b)
-	return fill, if text then Kit.text(back, text, 10, { ZIndex = 7 }) else nil
+	return fill, if text then Kit.text(back, text, 12, { ZIndex = 7 }) else nil
 end
 
 return Kit

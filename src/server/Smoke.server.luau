@@ -1,51 +1,16 @@
 --!strict
--- PROTOTYPE: walk the maps and try the smoke grenade. Runs in Studio only.
-local Players = game:GetService("Players")
+-- Smoke grenades. Only in a match, only while the round runs.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-if not RunService:IsStudio() then
-	return
-end
-
-local Maps = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps")
-local MapBuilder = require(Maps.MapBuilder)
-local Smoke = require(Maps.SmokeConfig)
-
-local remotes = Instance.new("Folder")
-remotes.Name = "MapTest"
-local goTo = Instance.new("RemoteEvent")
-goTo.Name = "GoTo"
-goTo.Parent = remotes
-local throw = Instance.new("RemoteEvent")
-throw.Name = "ThrowSmoke"
-throw.Parent = remotes
-
-local folder = workspace:FindFirstChild(MapBuilder.FolderName) or MapBuilder.buildAll(workspace)
+local Smoke = require(ReplicatedStorage:WaitForChild("Shared").Maps.SmokeConfig)
+local Match = require(script.Parent.Match)
+require(script.Parent.Combat)
+local throw = ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Smoke") :: RemoteEvent
 local smokes = Instance.new("Folder")
 smokes.Name = "Smokes"
 smokes.Parent = workspace
-remotes.Parent = ReplicatedStorage
-
-local function startRound(player: Player, index: number)
-	local character = player.Character
-	if not character then
-		return
-	end
-	player:SetAttribute("Map", index)
-	player:SetAttribute("Smokes", Smoke.PerRound)
-	local spawnPoint = MapBuilder.origin(index) + MapBuilder.Data[index].Spawn + Vector3.new(0, 4, 0)
-	local middle = MapBuilder.origin(index)
-	character:PivotTo(CFrame.lookAt(spawnPoint, Vector3.new(middle.X, spawnPoint.Y, middle.Z)))
-	player:SetAttribute("Round", (player:GetAttribute("Round") or 0) + 1)
-end
-
-goTo.OnServerEvent:Connect(function(player, index)
-	if typeof(index) == "number" and index % 1 == 0 and MapBuilder.Data[index] then
-		startRound(player, index)
-	end
-end)
 
 -- Solid white balls, so the smoke hides you on every graphics setting. Bullets fly through.
 local function openSmoke(position: Vector3)
@@ -90,6 +55,9 @@ throw.OnServerEvent:Connect(function(player, direction)
 	if not character or not root or typeof(left) ~= "number" or left < 1 then
 		return
 	end
+	if not Match.fighting(player) or (player:GetAttribute("Jammed") or 0) > workspace:GetServerTimeNow() then
+		return
+	end
 	if typeof(direction) ~= "Vector3" or direction ~= direction or direction.Magnitude < 0.5 or direction.Magnitude > 2 then
 		return
 	end
@@ -131,34 +99,3 @@ throw.OnServerEvent:Connect(function(player, direction)
 	can:Destroy()
 	openSmoke(position)
 end)
-
-local function setup(player: Player)
-	player.CharacterAdded:Connect(function(character)
-		character:WaitForChild("HumanoidRootPart")
-		task.wait(0.3)
-		startRound(player, player:GetAttribute("Map") or 1)
-	end)
-	if player.Character then
-		startRound(player, 1)
-	end
-end
-Players.PlayerAdded:Connect(setup)
-for _, player in Players:GetPlayers() do
-	task.spawn(setup, player)
-end
-
--- Falling off the ship or a roof ends your round
-while true do
-	task.wait(0.25)
-	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local index = player:GetAttribute("Map")
-		if root and humanoid and humanoid.Health > 0 and typeof(index) == "number" then
-			if root.Position.Y < MapBuilder.origin(index).Y + MapBuilder.Data[index].Fall then
-				humanoid.Health = 0
-			end
-		end
-	end
-end
