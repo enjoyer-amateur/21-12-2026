@@ -20,8 +20,9 @@ def planes(V,F):
         f=I[inv==j]; A=a[f].sum()/2
         if A>.02: m=n[f[0]]; out.append((A,m,float((V[F[f]].reshape(-1,3)@m).mean()),np.unique(F[f])))
     return out
-def apart(z,gap=.06):
-    G=[]; 
+GAP=float(__import__("os").environ.get("GAP",".12"))
+def apart(z,gap=None):
+    gap=gap or GAP; G=[]
     for zn,l in z.items():
         for i,(V,N,F,c) in enumerate(l):
             if len(F)>4000: continue

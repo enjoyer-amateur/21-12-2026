@@ -28,6 +28,16 @@ local LIST: { [string]: Entry } = {
 	smoke = { ids = { 9113079144 }, volume = 0.5, far = 120 },
 	pick = { ids = { 15675059323 }, volume = 0.5 },
 	no = { ids = { 15675032796 }, volume = 0.4, speed = 0.7 },
+	-- crates
+	latch = { ids = { 9119238576 }, volume = 0.8 },
+	open_hit = { ids = { 9125401735 }, volume = 1, speed = 1.35 }, -- opening: hit + burst + air = "bdshhh"
+	open_big = { ids = { 9125401735 }, volume = 1.2, speed = 1 },
+	open_burst = { ids = { 9125561371 }, volume = 1, speed = 0.9 },
+	open_air = { ids = { 9116496074 }, volume = 0.9, speed = 1.1 },
+	open_shine = { ids = { 9126074189 }, volume = 0.4 },
+	tick = { ids = { 9125759320 }, volume = 0.55, speed = 1.25 },
+	win = { ids = { 9116418035 }, volume = 0.7 },
+	win_big = { ids = { 9116420454 }, volume = 0.9 },
 	flight = { ids = { 9119412790 }, volume = 0.4, far = 95 },
 }
 local function on(): boolean

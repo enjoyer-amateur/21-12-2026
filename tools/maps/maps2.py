@@ -158,7 +158,7 @@ def rocket_base():
     m.add(pipes_over(-45,-118,-23,-49,15,3),box(-22,-44,10,6,5,"metal",12),barrier(-76,-98,40,1),hall(-120,-148,24,18,11,0,0,"XWDB","yellow","roof",9),kit.ladder_at(-120,-148,26,20,0,0,12,"W",-5),hull(hc(-84,-154,26,8,"rust",2,0),box(-84,-154,16,6,2,"dark")),mod("Vessel26x8",-84,-154,0,0,"#b5673f"),fence(-126,-168,-30,-168),fence(-128,-130,-128,-96),container(-14,-142,15,"cargo"),box_truck(18,-120,60,"cargo2"))
     m.hide("spot",-96,-116,45,0,"Under the fuel sphere",(-116,8,-94)); m.hide("pipes",-14,-104,20,0,"Pipe stack at the fuel farm"); m.hide("spot",16.5,-117,150,2.8,"In the blue truck")
     # radar hill
-    m.add(cyl(150,-108,96,7,"grass2"),cyl(152,-112,66,7,"grass2",7),cyl(154,-114,30,5,"concrete2",14),hull(cyl(154,-114,6,14,"metal",19),box(153,-113,5,20,18,"white",32,35)),mod("Radar",154,-114,215,19),up(94,-52,0,117,-75,7,12,"path"),up(152,-61,7,152,-79.6,14,11,"path"),up(226,-104,0,197.4,-107,7,12,"path"),rock(174,-126,.9,40,14),rock(186,-88,.9,10,7),tree(148,-150,18,7),hall(176,-104,18,14,10,30,7,"DWWX","concrete","roof",8) if 0 else [])
+    m.add(cyl(150,-108,96,7,"grass2"),cyl(152,-112,66,7,"grass2",7),cyl(154,-114,30,5,"concrete2",14),hull(cyl(154,-114,6,14,"metal",19),box(153,-113,5,20,18,"white",32,35)),mod("Radar",154,-114,215,19),up(94,-52,0,117,-75,7,12,"path"),up(152,-66,7,152,-79.6,14,11,"path"),up(226,-104,0,197.4,-107,7,12,"path"),rock(174,-126,.9,40,14),rock(186,-88,.9,10,7),tree(148,-150,18,7),hall(176,-104,18,14,10,30,7,"DWWX","concrete","roof",8) if 0 else [])
     m.hide("rocks",110.6,-114,-90,7,"Rock den on radar hill"); m.hide("bush",128,-76,0,7,"Bush on the slope")
     # crew building and supply yard (red)
     m.add(hall(214,84,44,30,13,0,0,"DWXW","cargo2","roof"),kit.ladder_at(214,84,46,32,0,0,14,"S",12),barrier(196,30,90,3),container(188,62,0,"yellow"),fuel_truck(200,-8,75,"cargo"),crates(206,-40,30),container(120,64,20,"cargo",0,True),container(123.1,72.5,20,"cargo2"),container(121.6,68.3,20,"light2",9.1),kit.ladder_at(123.1,72.5,23.4,8.4,20,0,18.2,"S",5,0),box_truck(92,104,-10,"yellow"),hull(hc(98,-34,22,9,"white",2,70),box(98,-34,14,7,2,"dark",0,70)),mod("Vessel22x9",98,-34,70,0,"#eef1f4"),barrier(120,-20,20,3),barrier(108,34,100,2),hull(K.tower_legs(70,146,16,40,"metal",0,13,1.4),cyl(70,146,26,16,"white",41),cyl(70,146,3,40,"white",0)),mod("WaterTower",70,146),kit.ladder(70,146+16.7,0,44.2,0),hull([box(70+14.5*math.cos(a),146+14.5*math.sin(a),4.4,4.2,.6,"white",43.6,-math.degrees(a)) for a in [i*math.pi/10 for i in range(20)]]),container(150,146,-15,"cargo"),rock(200,150,1.1,10),rock(110,152,.9,50),rock(-73,154,.9,20),rock(-20,150,.8,70),rock(-226,150,1.2,0),box(20,150,10,8,6,"wood"),barrier(-6,96,20,3),container(-70,130,10,"yellow"),fuel_truck(34,102,5))
@@ -183,7 +183,7 @@ def rail_yard():
     m.add(mod("TrackHalf",-225.75,-30,90))
     m.add(wagon(-150,-78),wagon(-99,-78),loco(-52,-78,0,"cargo2"),tanker(40,-78),tanker(83,-78),flat(140,-78),
           hopper(-140,-54,180),tanker(-94,-54,0,"yellow"),wagon(20,-54,0,"cargo"),wagon(71,-54,0,"cargo"),hopper(160,-54),
-          flat(-66,-30),tanker(-20,-30),wagon(120,-30),loco(172,-30,180,"cargo"),
+          flat(-73,-30),tanker(-20,-30),wagon(120,-30),loco(172,-30,180,"cargo"),
           # -6 is the live line, kept free
           wagon(-150,18,0,"cargo2"),wagon(-99,18,0,"cargo2"),hopper(-20,18),tanker(34,18,0,"cargo"),hopper(140,18,180),
           tanker(-132,42),hopper(-84,42,180),flat(10,42),wagon(92,42),wagon(143,42),

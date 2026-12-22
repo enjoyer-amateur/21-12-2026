@@ -58,10 +58,18 @@ local function inside(name: string, x: number, y: number, z: number): CFrame
 	return Config.section(name) * CFrame.new(x * Config.Size, y * Config.Size, z * Config.Size)
 end
 
+Config.Gift = inside("Daily", 10.2, 0, 6.5) -- the big present floats and turns here
 Config.Spawn = Config.ring(Config.SpawnAngle, Config.SpawnRadius)
 Config.Auras = Config.ring(202.5, 75)
-Config.Wheel = CFrame.lookAt(Config.ring(157.5, 75).Position, Config.Spawn.Position) -- looks at people who arrive
-Config.WheelScale = 1.05
+-- Six crates on the right of the way in (the auras are on the left), looking at people who arrive. Two rows with wide gaps:
+-- the three cheaper ones in front, the three best behind them on a stage. The rows are shifted, so every crate can be seen.
+Config.CrateMiddle = CFrame.lookAt((Config.Spawn * CFrame.new(30, 0, -37.5)).Position, Config.Spawn.Position)
+Config.CrateStage = 3.2 -- height of the stage
+Config.Crates = {} :: { CFrame }
+for i = 1, 6 do
+	local back = i > 3
+	Config.Crates[i] = Config.CrateMiddle * CFrame.new((if back then 10.5 else 17.5) - (i - 1) % 3 * 14, if back then Config.CrateStage else 0, if back then 13 else 0)
+end
 -- Special offers: three places on the other side of the arrival, they look at people who come in
 Config.Offers = {} :: { CFrame }
 for i = 1, 3 do
@@ -105,7 +113,6 @@ Config.Spots = {
 	{ inside("Studio", 0, 2.4, -1), "Your collection", "Look inside", "Collection", "Players" },
 	{ inside("Range", 0, 2.4, 11), "Practice", "Take your rifle", "Fly", "" },
 	{ Config.Offers[2] * CFrame.new(0, 3, -5), "Special offers", "Look at the sets", "Shop", "featured" },
-	{ Config.Wheel * CFrame.new(0, 3, -5), "Lucky wheel", "Spin for free", "Wheel", "" },
 	{ inside("Range", 21, 2.4, 0), "Map board", "Visit a map", "Play", "" },
 } :: { { any } }
 

@@ -33,6 +33,7 @@ local Theme = {
 		Epic = { hex("e29bff"), hex("8a1fd6") },
 		Legendary = { hex("ffe866"), hex("ff9000") },
 		Mythic = { hex("ff6ec7"), hex("7a5cff") },
+		Coins = { hex("ffdf8a"), hex("b07414") }, -- coin prizes in crates
 		Exclusive = { hex("ffd34d"), hex("ff3b1f") }, -- only for Robux
 	} :: { [string]: { Color3 } },
 }

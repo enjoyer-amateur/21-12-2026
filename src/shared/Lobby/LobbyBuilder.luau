@@ -82,7 +82,7 @@ end
 
 -- Open stall: floor, back wall, two pillars, striped awning, sign, two warm lights under the roof
 local function stall(parent: Instance, base: CFrame, info: any, width: number, depth: number)
-	block(parent, base, 0, 0, depth / 2 - 6, width, 0.4, depth, info.color:Lerp(WHITE, 0.55), "Floor")
+	block(parent, base, 0, 0, depth / 2 - 6, width - 0.4, 0.4, depth - 0.3, info.color:Lerp(WHITE, 0.55), "Floor")
 	prop("Back", base * cfn(0, 0, depth - 6), { Main = info.dark, Inset = info.color:Lerp(info.dark, 0.35) }, parent, v3(width / 54, S, S), true)
 	for _, side in { -1, 1 } do
 		prop("Pillar", base * cfn(side * (width / 2 - 1.4), 0, -5), { Main = WHITE, Band = info.color }, parent, v3(S, S * 0.88, S), true)
@@ -149,7 +149,10 @@ end
 
 build.Daily = function(m, base, info)
 	-- a present as big as a house, the quest board next to it
-	prop("Gift", base * cfn(9.5, 0, 6), { Box = info.color, Lid = info.color:Lerp(WHITE, 0.3), Ribbon = WHITE }, m, S, true)
+	-- (the present itself is made by Lobby.client, because it turns. Here is its table and something to bump into)
+	local gift = base * cfn(10.2, 0, 6.5)
+	prop("Table", gift, { Base = STAND, Panel = info.color }, m, v3(2.3 * S, 0.42 * S, 2.3 * S), true, { Base = true, Panel = true })
+	block(m, gift, 0, 1, 0, 12 * S, 16 * S, 12 * S, WHITE, "GiftBlock").Transparency = 1
 	prop("Board", base * cfn(-11, 0, 5), { Frame = hex("8c5c38"), Cork = hex("d8a366"), Paper = hex("fff7db"), Pin = hex("ff4d61") }, m, S * 0.86, true)
 	for _, side in { -1, 1 } do
 		prop("Pillar", base * cfn(side * 18, 0, 14), { Main = WHITE, Band = info.color }, m, v3(S, S * 1.17, S), true)
@@ -182,7 +185,7 @@ build.Range = function(m, base, info)
 	local panel = info.color:Lerp(WHITE, 0.15)
 	for _, side in { -1, 1 } do
 		prop("Back", base * cfn(side * 12, 0, 11.4), { Main = info.dark, Inset = info.color }, m, v3(15 / 54, 3.4 / 20, S * 2), true)
-		block(m, base, side * 12, 3.4, 12, 16, 0.6, 4, WHITE, "CounterTop")
+		block(m, base, side * 12, 3.4, 12, 16.3, 0.6, 4.4, WHITE, "CounterTop")
 		prop("Pillar", base * cfn(side * 20.5, 0, 12), { Main = WHITE, Band = info.color }, m, v3(S, S * 1.17, S), true)
 		for i = 0, 7 do
 			prop("Wall", base * cfn(side * 21, 0, 19.5 + i * 14.6) * CFrame.Angles(0, side * math.pi / 2, 0), { Trim = WHITE, Panel = panel }, m, v3(S, S, S), true)
@@ -231,16 +234,21 @@ local function plaza(m: Model)
 	local o = cfn(Config.Origin)
 	local R = Config.WallRadius
 	disc(m, o, 0, -4.4, 0, R + 3, 4, hex("7fbf5c"), "Grass")
-	disc(m, o, 0, -3.9, 0, 66, 4, hex("dfe4ee"), "InnerGround")
+	disc(m, o, 0, -3.98, 0, 66, 4, hex("dfe4ee"), "InnerGround")
 	disc(m, o, 0, -3.8, 0, 46, 4, SAND, "Middle")
 	-- one wide path in its own colour to each section, a plain one from the spawn
-	for _, info in Config.Sections do
-		block(m, Config.ring(info.angle, 80), 0, -0.9, 0, 17, 1.2, 84, WHITE, "PathEdge")
-		block(m, Config.ring(info.angle, 80), 0, -0.9, 0, 14, 1.3, 84, info.color:Lerp(WHITE, 0.4), "Path")
+	-- (edges lie next to the path, not under it: two surfaces close to each other flicker from far away)
+	local function path(base: CFrame, wide: number, long: number, color: Color3)
+		for _, side in { -1, 1 } do
+			block(m, base, side * (wide / 2 + 0.75), -0.9, 0, 1.5, 1.2, long, WHITE, "PathEdge")
+		end
+		block(m, base, 0, -0.9, 0, wide, 1.35, long, color, "Path")
 	end
-	block(m, Config.ring(Config.SpawnAngle, 80), 0, -0.9, 0, 20, 1.2, 96, WHITE, "PathEdge")
-	block(m, Config.ring(Config.SpawnAngle, 80), 0, -0.9, 0, 17, 1.3, 96, SAND, "Path")
-	disc(m, Config.Spawn, 0, -3.65, 4, 24, 4, SAND, "Arrival")
+	for _, info in Config.Sections do
+		path(Config.ring(info.angle, 80), 14, 84, info.color:Lerp(WHITE, 0.4))
+	end
+	path(Config.ring(Config.SpawnAngle, 80), 17, 96, SAND)
+	disc(m, Config.Spawn, 0, -3.45, 4, 24, 4, SAND, "Arrival")
 	for _, zone in Config.Zones do
 		gate(m, zone)
 	end
@@ -302,7 +310,7 @@ local function gardens(m: Model)
 	table.insert(clear, { Config.ring(Config.SpawnAngle, 80), 11, -50, 50 })
 	table.insert(clear, { Config.Spawn * cfn(0, 0, 4), 25, -25, 25 })
 	table.insert(clear, { Config.Auras, 16, -16, 16 })
-	table.insert(clear, { Config.Wheel, 12, -14, 7 })
+	table.insert(clear, { Config.CrateMiddle, 27, -10, 21 })
 	table.insert(clear, { Config.Offers[2], 17, -10, 9 })
 	Nature.grass(Config.WallRadius, function(x, z)
 		return free(x, z, 3)
@@ -390,7 +398,7 @@ local function gardens(m: Model)
 	sky.Parent = m
 end
 
--- Round place with the auras, the wheel, the walls and screens of the platform
+-- Round place with the auras, the crates, the walls and screens of the platform
 local function extras(m: Model)
 	local a = Config.Auras
 	disc(m, a, 0, -0.5, 0, 15.5, 1.1, STAND, "AuraFloor")
@@ -400,9 +408,19 @@ local function extras(m: Model)
 	for _, stand in Config.stands("Auras") do
 		prop("Table", stand * cfn(0, -1.5, 0), { Base = STAND, Panel = hex("7a5cff") }, m, v3(0.72, 0.46, 0.72), true, { Base = true, Panel = true })
 	end
-	local w = Config.Wheel
-	disc(m, w, 0, -0.5, 0, 12, 0.9, hex("f7a81f"), "WheelFloor")
-	prop("Wheel", w * cfn(0, 0.4, 0), { Stand = STAND }, m, Config.WheelScale, true, { Stand = true })
+	-- the stage for the best three, with a step in front and a gold edge
+	local mid, high = Config.CrateMiddle, Config.CrateStage
+	block(m, mid, -3.5, -0.5, 13, 40, high + 0.3, 10.6, STAND, "CrateStage")
+	block(m, mid, -3.5, high - 0.2, 13, 39.2, 0.2, 9.8, hex("f4f6fb"), "CrateStage")
+	block(m, mid, -3.5, high - 0.75, 7.6, 40.3, 0.35, 0.4, hex("ffc93c"), "CrateEdge")
+	block(m, mid, -3.5, -0.5, 6.4, 30, high / 2 + 0.5, 2.6, hex("4a5580"), "CrateStep")
+	for i, base in Config.Crates do -- the crates float over these, Crates.luau on the client makes them
+		local color = ({ hex("b9bfd0"), hex("4fd68a"), hex("3fb8ff"), hex("a855ff"), hex("ffae2e"), hex("ff4a5e") })[i]
+		disc(m, base, 0, -0.5, 0, 4.3, 1.1, STAND, "CrateFloor")
+		disc(m, base, 0, -0.4, 0, 3.8, 1.2, color, "CrateFloor")
+		disc(m, base, 0, -0.3, 0, 3.1, 1.25, WHITE, "CrateFloor")
+		block(m, base, 0, 0.9, 0, 5.8, 5.6, 4.4, WHITE, "CrateBlock").Transparency = 1
+	end
 	for i, base in Config.Offers do
 		local colors = { hex("ff9a1e"), hex("c84dff"), hex("4fc8ff") }
 		disc(m, base, 0, -0.5, 0, 5.4, 1.1, STAND, "OfferFloor")

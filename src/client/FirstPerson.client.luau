@@ -3,6 +3,7 @@
 -- left click or F = fire, right click = scope, then you fly the bullet and come back to the rifle.
 -- Everything here is only on your screen; the others see the rifle through Looks.client.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -13,7 +14,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ModelLib = require(Shared:WaitForChild("ModelLib"))
 local Skins = require(Shared:WaitForChild("Skins")) :: any
 local Lobby = require(Shared:WaitForChild("Lobby"):WaitForChild("LobbyConfig"))
-local Avatar = require(script.Parent:WaitForChild("Avatar"))
 local Effects = require(script.Parent:WaitForChild("Effects"))
 local Shot = require(script.Parent:WaitForChild("Shot"))
 local UI = script.Parent:WaitForChild("UI")
@@ -24,13 +24,12 @@ local player = Players.LocalPlayer
 
 -- Numbers to play with --------------------------------------------------------------------
 local SIZE = 0.36 -- of the rifle model
-local ARM_SIZE = 0.6 -- arms next to the rifle
 local FOV, SCOPE_FOV = 70, 20
 local AIM_TIME = 0.24 -- seconds until you look through the scope
 local BOLT_TIME = 1.15 -- working the bolt after a shot
 local HIP = Vector3.new(0.6, -0.64, -1.38) -- where the grip is, seen from the eye
 -- places on the rifle, in its own size (barrel to +X)
-local GRIP, FOREND, EYE, MUZZLE, PORT = Vector3.new(-1.85, -0.75, 0), Vector3.new(1.3, -0.62, 0), Vector3.new(-1.74, 0.61, 0), Vector3.new(8.5, 0.16, 0), Vector3.new(0.1, 0.2, -0.3)
+local GRIP, EYE, MUZZLE, PORT = Vector3.new(-1.85, -0.75, 0), Vector3.new(-1.74, 0.61, 0), Vector3.new(8.5, 0.16, 0), Vector3.new(0.1, 0.2, -0.3)
 local FORWARD = CFrame.Angles(0, math.pi / 2, 0) -- the rifle's +X becomes "ahead"
 local HIP_AT = CFrame.new(HIP) * CFrame.Angles(math.rad(1.5), math.rad(3), 0) * FORWARD * CFrame.new(-GRIP * SIZE)
 local AIM_AT = CFrame.new(0, 0, -0.62) * FORWARD * CFrame.new(-EYE * SIZE)
@@ -98,7 +97,7 @@ Instance.new("UICorner", point).CornerRadius = UDim.new(1, 0)
 
 -- Rifle and arms ---------------------------------------------------------------------------
 type Piece = { part: BasePart, from: string, rel: CFrame }
-type Hands = { rifle: Model, arms: Model?, pieces: { Piece }, sizes: { [string]: Vector3 }, id: string, outfit: string }
+type Hands = { rifle: Model, arms: Model?, pieces: { Piece }, id: string, outfit: string }
 local hands: Hands? = nil
 
 local function drop()
@@ -119,7 +118,13 @@ local function quiet(model: Model)
 	end
 end
 
-local ARM = { "UpperArm", "LowerArm", "Hand" }
+-- Sleeve, glove and strap for every outfit
+local DRESS: { [string]: { string } } = {
+	none = { "59654a", "3d424e", "c9802f" }, recruit = { "5f7046", "3a3f38", "a8864a" }, ranger = { "7a4a2a", "3f352c", "d9a441" }, polar = { "eef4fa", "3f8fd0", "ffb347" },
+	ronin = { "9c2331", "2b2b36", "e8c35a" }, astro = { "f2f5fa", "59627a", "ff8a1f" }, shadow = { "2c2740", "221f30", "8a5cff" }, agent = { "2b2a33", "f0ece2", "ffc53a" },
+	dragon = { "7d1420", "2a1c22", "ff7a1f" }, ember = { "3a1a14", "2a1a18", "ff9a1e" }, violet = { "33204f", "241a36", "c84dff" }, tempest = { "1f3f78", "1b2740", "5fe0ff" },
+}
+local TURN = CFrame.Angles(0, math.pi, 0):Inverse() -- props look to -Z, the rifle doesn't
 local function build()
 	drop()
 	local id, outfit = State.Equipped.Rifles, State.Equipped.Players
@@ -128,58 +133,23 @@ local function build()
 	rifle.WorldPivot = CFrame.identity
 	rifle:ScaleTo(SIZE)
 	quiet(rifle)
-	-- your own arms, in the sleeves of your outfit
-	local body = Avatar.dressed(outfit)
-	body:ScaleTo(body:GetScale() * ARM_SIZE)
-	local pieces: { Piece }, sizes = {}, {}
-	local keep: { [Instance]: boolean } = {}
-	for _, side in { "Left", "Right" } do
-		for _, name in ARM do
-			local limb = body:FindFirstChild(side .. name)
-			if limb and limb:IsA("BasePart") then
-				keep[limb] = true
-				sizes[side .. name] = limb.Size
-				table.insert(pieces, { part = limb, from = side .. name, rel = CFrame.identity })
+	-- gloves that really hold the rifle, sleeves in the colours of your outfit (models HandL and HandR, drawn on the rifle)
+	local colors = DRESS[outfit] or DRESS.none
+	local arms = Instance.new("Model")
+	arms.Name = "Arms"
+	local pieces: { Piece } = {}
+	for _, side in { "HandL", "HandR" } do
+		local hand = ModelLib.prop(side, TURN, { Sleeve = Color3.fromHex(colors[1]), Glove = Color3.fromHex(colors[2]), Trim = Color3.fromHex(colors[3]) }, nil, SIZE)
+		for _, part in hand:GetChildren() do
+			if part:IsA("BasePart") then
+				part.Material = if string.find(part.Name, "Sleeve") then Enum.Material.Fabric elseif string.find(part.Name, "Glove") then Enum.Material.Leather else Enum.Material.SmoothPlastic
+				table.insert(pieces, { part = part, from = side, rel = part.CFrame })
+				part.Parent = arms
 			end
 		end
+		hand:Destroy()
 	end
-	local clothes = body:FindFirstChild("Outfit")
-	for _, piece in if clothes then clothes:GetChildren() else {} do
-		local slot = string.match(piece.Name, "_(Arm%a)$")
-		if slot then
-			local name = if slot == "ArmU" then "UpperArm" else "LowerArm"
-			local best, near = nil :: BasePart?, math.huge
-			for _, side in { "Left", "Right" } do
-				local limb = body:FindFirstChild(side .. name) :: BasePart?
-				local away = if limb then (limb.Position - (piece :: BasePart).Position).Magnitude else math.huge
-				if away < near then
-					best, near = limb, away
-				end
-			end
-			if best then
-				keep[piece] = true
-				table.insert(pieces, { part = piece :: BasePart, from = best.Name, rel = best.CFrame:ToObjectSpace((piece :: BasePart).CFrame) })
-			end
-		end
-	end
-	local arms: Model? = nil
-	if #pieces > 0 then
-		for _, d in body:GetDescendants() do
-			if (d:IsA("BasePart") and not keep[d]) or d:IsA("Accessory") or d:IsA("JointInstance") or d:IsA("WrapLayer") then
-				d.Parent = nil
-			end
-		end
-		local humanoid = body:FindFirstChildOfClass("Humanoid") -- the shirt needs it
-		if humanoid then
-			humanoid.RequiresNeck = false
-			humanoid.BreakJointsOnDeath = false
-		end
-		body.Name = "Arms"
-		quiet(body)
-		arms = body
-	else
-		body:Destroy()
-	end
+	quiet(arms)
 	-- the best rifles glow a little at the muzzle, never in front of your eyes
 	local skin = Skins.Rifles[id]
 	if skin and skin.glow and skin.muzzle == false then
@@ -192,23 +162,7 @@ local function build()
 		local c = skin.glow[2] :: Color3
 		Effects.flames(tip, { c:Lerp(Color3.new(1, 1, 1), 0.7), c, c:Lerp(Color3.new(), 0.3) }, { power = 0.7, size = 0.2, up = 1.2, shine = 0 })
 	end
-	hands = { rifle = rifle, arms = arms, pieces = pieces, sizes = sizes, id = id, outfit = outfit }
-end
-
--- Puts one arm on the rifle. The hand is at "at", the elbow goes away in the direction "back".
-local function arm(list: { [string]: CFrame }, side: string, at: CFrame, back: Vector3, h: Hands)
-	local hand, lower, upper = h.sizes[side .. "Hand"], h.sizes[side .. "LowerArm"], h.sizes[side .. "UpperArm"]
-	if not hand or not lower or not upper then
-		return
-	end
-	local up = back.Unit
-	local right = at.LookVector:Cross(up).Unit
-	local turn = CFrame.fromMatrix(Vector3.zero, right, up)
-	local where = at.Position
-	list[side .. "Hand"] = turn + where
-	local elbow = hand.Y * 0.4 + lower.Y * 0.5
-	list[side .. "LowerArm"] = turn + where + up * elbow
-	list[side .. "UpperArm"] = turn + where + up * (elbow + lower.Y * 0.45 + upper.Y * 0.45)
+	hands = { rifle = rifle, arms = arms, pieces = pieces, id = id, outfit = outfit }
 end
 
 -- What is going on ---------------------------------------------------------------------------
@@ -251,6 +205,7 @@ local function leave()
 	end)
 	workspace.CurrentCamera.FieldOfView = FOV
 	player:SetAttribute("Holding", false)
+	ProximityPromptService.Enabled = true
 end
 local function enter()
 	if active then
@@ -261,6 +216,7 @@ local function enter()
 	bolt, kick = 0.6, 0 -- comes up into view
 	player.CameraMode = Enum.CameraMode.LockFirstPerson
 	player:SetAttribute("Holding", true)
+	ProximityPromptService.Enabled = false -- a prompt in the middle of the screen would swallow the click
 end
 
 local function trigger()
@@ -456,13 +412,11 @@ RunService:BindToRenderStep("RifleInHands", Enum.RenderPriority.Camera.Value + 1
 	local rifleAt = camera.CFrame * offset * HIP_AT:Lerp(AIM_AT, q)
 	h.rifle:PivotTo(rifleAt)
 
-	-- hands
-	local list: { [string]: CFrame } = {}
-	local grip = rifleAt * CFrame.new(GRIP:Lerp(Vector3.new(-0.9 - pull * 0.9, 0.05, 0.62), if bolt > 0 then math.clamp(lean * 1.6, 0, 1) else 0) * SIZE)
-	local eye = camera.CFrame
-	local ahead = eye.Rotation
-	arm(list, "Right", ahead + grip.Position, (eye * CFrame.new(0.95, -1.15, 1.1)).Position - eye.Position, h)
-	arm(list, "Left", ahead + (rifleAt * CFrame.new(FOREND * SIZE)).Position, (eye * CFrame.new(-0.75, -1.25, 0.9)).Position - eye.Position, h)
+	-- hands: the left one stays under the rifle, the right one lets go for the bolt
+	local list: { [string]: CFrame } = { HandL = rifleAt }
+	local go = if bolt > 0 then math.clamp(lean * 1.6, 0, 1) else 0
+	local out = math.sin(go * math.pi) * 0.35 -- first to the side, so it doesn't go through the grip
+	list.HandR = rifleAt * CFrame.new((Vector3.new(0.75 - pull * 0.9, 0.72, 0.5) * go + Vector3.new(0, 0, out)) * SIZE) * CFrame.new(GRIP * SIZE) * CFrame.Angles(math.rad(-22) * go, 0, math.rad(8) * go) * CFrame.new(-GRIP * SIZE)
 	local parts, frames = {}, {}
 	for _, piece in h.pieces do
 		local at = list[piece.from]

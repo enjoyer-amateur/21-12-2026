@@ -1,6 +1,6 @@
 --!strict
--- The controls on the screen, with their key and a picture. Only what is special in this game: skill, fire, scope,
--- smoke, map, and what your bullet can do while you fly it. On phones the same things are buttons under your thumbs.
+-- The controls on the screen, with their key and a picture. Only what is special in this game: skill, smoke,
+-- map, and what your bullet can do while you fly it. On phones the same things are buttons under your thumbs.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -79,7 +79,7 @@ function Controls.leave()
 	end
 end
 
--- The five square buttons bottom right ---------------------------------------------------------------------------
+-- The square buttons bottom right (FIRE and SCOPE only on phones, everybody knows the mouse) ---------------------------------------------------------------------------
 local SIZE, GAP = 98, 13
 export type Slot = { card: Frame, face: Frame, button: TextButton, off: Frame }
 local function slot(parent: Instance, i: number, name: string, key: string, a: string, b: string): Slot
@@ -128,14 +128,15 @@ export type State = { mode: string, flying: boolean, out: boolean, practice: boo
 function Controls.build(gui: ScreenGui)
 	local touch = Controls.Touch
 	local slots = Kit.area(gui, "Slots", Vector2.new(1, 1), Vector2.new(-30, if touch then -210 else -32), Vector2.new(SIZE * 5 + GAP * 4, SIZE))
-	local fire = slot(slots, 2, "FIRE", "mouse_left", "ffe14d", "ff8a00")
-	local scope = slot(slots, 3, "SCOPE", "mouse_right", "6fd2ff", "1d5fe0")
+	local order = if touch then { SKILL = 1, FIRE = 2, SCOPE = 3, SMOKE = 4, MAP = 5 } else { SKILL = 3, FIRE = 1, SCOPE = 2, SMOKE = 4, MAP = 5 } -- places from the left
+	local fire = slot(slots, order.FIRE, "FIRE", "mouse_left", "ffe14d", "ff8a00")
+	local scope = slot(slots, order.SCOPE, "SCOPE", "mouse_right", "6fd2ff", "1d5fe0")
 	Kit.icon(scope.face, "scope", 66, UDim2.new(0.5, 0, 0, 40))
 	local smoke = slot(slots, 4, "SMOKE", "G", "d6d9e6", "6b7086")
 	Kit.icon(smoke.face, "smoke", 68, UDim2.new(0.5, 0, 0, 42))
 	local plan = slot(slots, 5, "MAP", "M", "a6ff8a", "1f9e2c")
 	Kit.icon(plan.face, "map", 66, UDim2.new(0.5, 0, 0, 40))
-	local skill = slot(slots, 1, "SKILL", "Q", "ffb25c", "e8400c")
+	local skill = slot(slots, order.SKILL, "SKILL", "Q", "ffb25c", "e8400c")
 	local skillIcon = Kit.icon(skill.face, "blast", 72, UDim2.new(0.5, 0, 0, 40))
 	local skillName = skill.face:FindFirstChild("Text") :: TextLabel
 	-- the 15 seconds until the next skill: a dark curtain that sinks, and the number
@@ -257,10 +258,11 @@ function Controls.build(gui: ScreenGui)
 		slots.Visible = walking
 		smoke.card.Visible = s.mode == "match"
 		plan.card.Visible = s.mode == "match"
-		-- on the range there are only three, so they sit in the corner
+		-- on the range there is no smoke and no map, so the rest sits in the corner
 		local shift = if s.mode == "match" then 0 else 2
-		for i, one in { skill, fire, scope } do
-			(one.card.Parent :: Frame).Position = UDim2.fromOffset((shift + i - 1) * (SIZE + GAP), 0)
+		for name, one in { SKILL = skill, FIRE = fire, SCOPE = scope } do
+			(one.card.Parent :: Frame).Position = UDim2.fromOffset((shift + order[name] - 1) * (SIZE + GAP), 0)
+			one.card.Visible = touch or name == "SKILL"
 		end
 		flight.Visible = s.flying
 		watching.Visible = not touch and s.mode == "match" and s.out and not s.flying

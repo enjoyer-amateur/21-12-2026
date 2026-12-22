@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local UI = script.Parent:WaitForChild("UI")
 local Auras = require(script.Parent:WaitForChild("Auras"))
 local Avatar = require(script.Parent:WaitForChild("Avatar"))
+local Crates = require(script.Parent:WaitForChild("Crates"))
 local Effects = require(script.Parent:WaitForChild("Effects"))
 local Art = require(UI:WaitForChild("Art"))
 local Catalog = require(UI:WaitForChild("Catalog"))
@@ -19,7 +20,6 @@ local Vote = require(UI:WaitForChild("Vote"))
 local Windows = require(UI:WaitForChild("Windows"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Lobby"):WaitForChild("LobbyConfig"))
-local Test = require(Shared:WaitForChild("Test"))
 local Skins = require(Shared:WaitForChild("Skins")) :: any
 local ModelLib = require(Shared:WaitForChild("ModelLib"))
 local MapBuilder = require(Shared:WaitForChild("Maps"):WaitForChild("MapBuilder"))
@@ -276,192 +276,51 @@ for i, offer in State.Offers :: { any } do
 	refresh()
 end
 
--- Lucky wheel ------------------------------------------------------------------------------
-local wheel = ModelLib.prop("Wheel", Config.Wheel * CFrame.new(0, 0.4, 0), { A = Color3.fromHex("ef4352"), B = Color3.fromHex("f7c325"), C = Color3.fromHex("35bf58"), D = Color3.fromHex("2f80f5"), Rim = Color3.fromHex("2a2350") }, folder, Config.WheelScale, false, { A = true, B = true, C = true, D = true, Rim = true })
-local hub = Config.Wheel * CFrame.new(0, 0.4 + 12 * Config.WheelScale, 0)
-wheel.WorldPivot = hub
-for i, prize in Catalog.Wheel :: { any } do -- pictures on the slices
-	local a = (i - 1) * math.pi / 4
-	-- you look at the wheel from its front (-Z), so right and left are swapped
-	local plate = make("Part", { Name = "Prize", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 1, Size = Vector3.new(4.4, 4.4, 0.05),
-		CFrame = hub * CFrame.new(-math.sin(a) * 5.6 * Config.WheelScale, math.cos(a) * 5.6 * Config.WheelScale, -0.36 * Config.WheelScale) * CFrame.Angles(0, 0, a) }, wheel) :: Part
-	local face = make("SurfaceGui", { Name = "Prize" .. i, Adornee = plate, Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 40, LightInfluence = 0.2, ResetOnSpawn = false }, tags)
-	Kit.icon(face, prize.icon, 100, UDim2.new(0.5, 0, 0.36, 0))
-	Kit.text(face, prize.text, 24, { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0.68, 0) })
-end
-local wheelTag = tag(anchor(hub.Position + Vector3.new(0, 12.5, 0)), 330, 90, 170, 2.5)
-Kit.title(wheelTag, "LUCKY WHEEL", 22, WHITE, Color3.fromHex("ffb03a"), { Size = UDim2.new(1, 0, 0, 44) })
-local wheelText = Kit.text(wheelTag, "FREE SPIN", 14, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 54), TextColor3 = Color3.fromHex("a6ff8a") })
-local SIZE = Config.WheelScale
--- lamps on the rim, each one has its own colour
-local rimLamps: { BasePart } = {}
-for i = 1, 24 do
-	local a = i / 24 * math.pi * 2
-	rimLamps[i] = make("Part", { Name = "Lamp", Shape = Enum.PartType.Ball, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Material = Enum.Material.Neon, Size = Vector3.one * 0.7 * SIZE,
-		CFrame = hub * CFrame.new(math.sin(a) * 8.5 * SIZE, math.cos(a) * 8.5 * SIZE, -0.65 * SIZE) }, wheel) :: BasePart
-end
-make("Part", { Name = "Middle", Shape = Enum.PartType.Ball, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Material = Enum.Material.Neon, Color = Color3.fromHex("e8a62a"), Size = Vector3.one * 2.4 * SIZE, CFrame = hub * CFrame.new(0, 0, -0.5) }, wheel)
-local pointer = ModelLib.prop("Wheel", Config.Wheel * CFrame.new(0, 0.4, 0), { Pointer = Color3.fromHex("ff3b58") }, folder, SIZE, false, { Pointer = true })
-local pointerHome = hub * CFrame.new(0, 11 * SIZE, 0)
-pointer.WorldPivot = pointerHome
--- turning light behind the wheel
-local glory = anchor(Vector3.zero)
-glory.Size = Vector3.new(34, 34, 0.05)
-glory.CFrame = hub * CFrame.new(0, 0, 3.4)
-local rays: { ImageLabel } = {}
-for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
-	local face = make("SurfaceGui", { Name = "Glory", Adornee = glory, Face = side, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 14, LightInfluence = 0, Brightness = 1.6, ResetOnSpawn = false }, tags)
-	for n, texture in { "hit", "ring", "spiral" } do
-		table.insert(rays, make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1 - n * 0.06, 1 - n * 0.06), Image = "rbxassetid://" .. string.format("%d", Effects.Textures[texture][1]), ImageTransparency = 0.35 + n * 0.1 }, face) :: ImageLabel)
-	end
-end
--- fire round the rim and lightning over it
-local FIRE = { Color3.fromHex("fff6c8"), Color3.fromHex("ffb01e"), Color3.fromHex("ff3d6e") }
-local blaze: { ParticleEmitter } = {}
-for i = 1, 14 do
-	local a = i / 14 * math.pi * 2
-	local p = anchor(Vector3.zero)
-	p.Size = Vector3.new(3.4, 1, 0.8)
-	p.CFrame = hub * CFrame.new(math.sin(a) * 9 * SIZE, math.cos(a) * 9 * SIZE, 0.6) * CFrame.Angles(0, 0, -a)
-	Effects.flames(p, FIRE, { power = 0.7, size = 1.5, up = 4, shine = 0.05 })
-	for _, e in p:GetDescendants() do
-		if e:IsA("ParticleEmitter") then
-			e:SetAttribute("Rate", e.Rate)
-			table.insert(blaze, e)
+-- Turning rays of light behind a thing, always towards you. studs: how wide, low: how see-through
+local turning: { { any } } = {}
+local function rays(at: BasePart, studs: number, color: Color3, low: number)
+	local board = make("BillboardGui", { Name = "Rays", Adornee = at, Size = UDim2.fromScale(studs, studs), StudsOffset = Vector3.new(0, 0, -studs * 0.35), MaxDistance = 150, LightInfluence = 0, Brightness = 1.4, ResetOnSpawn = false }, tags)
+	for n, texture in { "glow", "hit", "hit" } do
+		local image = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1 - n * 0.08, 1 - n * 0.08), Image = "rbxassetid://" .. string.format("%d", Effects.Textures[texture][1]), ImageColor3 = if n == 3 then color:Lerp(WHITE, 0.45) else color, ImageTransparency = low - (if n == 1 then 0.12 else 0) }, board) :: ImageLabel
+		if n > 1 then
+			table.insert(turning, { image, if n == 2 then 16 else -24, low })
 		end
 	end
-	watchParticles(p, hub.Position, 120)
 end
-local storm = anchor(hub.Position)
-storm.CFrame = hub
-Effects.lightning(storm, { WHITE, Color3.fromHex("7fc8ff") }, 7, function()
-	local a, turn = math.random() * 6.28, (0.5 + math.random() * 0.9) * (if math.random() > 0.5 then 1 else -1)
-	local far = (9.2 + math.random() * 1.6) * SIZE
-	return function(q)
-		local w = a + turn * q
-		return Vector3.new(math.sin(w) * far, math.cos(w) * far, -0.8)
-	end
-end, 0.7, 0.09, 0.5)
-local wheelLight = anchor(hub.Position)
-wheelLight.CFrame = hub * CFrame.new(0, 0, -1)
-wheelLight.Size = Vector3.new(20, 20, 0.4)
-Effects.idle(wheelLight, Color3.fromHex("ffc83a"), 12)
-make("PointLight", { Color = Color3.fromHex("ffc070"), Brightness = 1.6, Range = 30 }, wheelLight)
-watchParticles(wheelLight, hub.Position, 120)
-local spinPower, kick = 0, 0 -- 0..1 how fast it turns, how far the pointer is pushed
-local nextSpin, spinning, wheelAngle = 0, false, 0
 
-local function wheelPrize(prize: any)
-	if prize.skin then -- an Epic rifle, bullet or outfit you don't have yet
-		local pool = {}
-		for _, kind in { "Rifles", "Bullets", "Players" } do
-			for _, item in (Catalog :: any)[kind] do
-				if item.rarity == "Epic" and not State.has(item) then
-					table.insert(pool, item)
-				end
-			end
-		end
-		local won = pool[math.random(math.max(#pool, 1))]
-		if won then
-			State.Owned[won.kind .. won.id] = true
-			State.fire()
-			Windows.toast("NEW: " .. won.name, "star", Color3.fromHex("6a1fb0"))
-		else
-			State.add(5000, nil)
-			Windows.toast("+5,000", "coin", Color3.fromHex("1d6b2a"))
-		end
-		return
-	end
-	State.add(prize.coins, prize.gems)
-	Windows.toast("+" .. Windows.commas(prize.coins or prize.gems), prize.icon, Color3.fromHex("1d6b2a"))
+-- Crates where you arrive (client/Crates.luau) -------------------------------------------------
+Crates.start({ folder = folder, tags = tags, anchor = anchor, tag = tag, prompt = prompt, watch = watchParticles, rays = rays } :: any)
+
+-- The daily gift: floats, turns and shines ------------------------------------------------------
+do
+	local PINK, GOLD = Color3.fromHex("ff5fae"), Color3.fromHex("ffd24a")
+	local base = Config.Gift
+	local under = base * CFrame.new(0, 0.05, 0)
+	local disc = ModelLib.prop("Table", under, { Disc = Color3.fromHex("fff4fa"), Glow = GOLD:Lerp(Color3.new(), 0.12) }, folder, Vector3.new(2.3, 0.42, 2.3), false, { Disc = true, Glow = true })
+	local gift = ModelLib.prop("Gift", base, { Box = PINK, Lid = PINK:Lerp(WHITE, 0.25), Ribbon = Color3.fromHex("ffe27a") }, folder, 0.8)
+	gift.WorldPivot = base * CFrame.new(0, 7.5, 0)
+	local middle = base * CFrame.new(0, 10.2, 0)
+	local light = anchor(base.Position)
+	light.CFrame = base * CFrame.new(0, 2.3, 0)
+	light.Size = Vector3.new(14, 0.2, 14)
+	light:SetAttribute("Rise", 2.25)
+	Effects.table(light, GOLD, 3, 1)
+	watchParticles(light, base.Position, 110)
+	local around = anchor(middle.Position)
+	around.Size = Vector3.new(15, 15, 15)
+	Effects.idle(around, GOLD, 16)
+	make("PointLight", { Color = Color3.fromHex("ffd9a0"), Brightness = 1.4, Range = 26 }, around)
+	watchParticles(around, middle.Position, 120)
+	rays(around, 34, GOLD, 0.62)
+	table.insert(shown, { model = gift, base = middle, turn = 0.8, float = 0.55, disc = disc, discBase = under, light = light, rings = {}, follow = {} })
 end
-local function spin()
-	if spinning then
-		return
-	elseif os.clock() < nextSpin then
-		Windows.toast("NEXT SPIN IN " .. math.ceil((nextSpin - os.clock()) / 60) .. " MIN", "clock")
-		return
-	end
-	spinning = true
-	nextSpin = os.clock() + (if Test.On then 3 else Catalog.WheelWait)
-	local roll, index = math.random() * 100, 1
-	for i, prize in Catalog.Wheel :: { any } do
-		roll -= prize.chance
-		if roll <= 0 then
-			index = i
-			break
-		end
-	end
-	local from = wheelAngle
-	-- slices go clockwise for the viewer, so the wheel turns until slice "index" is on top, a little off the middle
-	local to = math.floor(from / (math.pi * 2)) * math.pi * 2 + math.pi * 16 - (index - 1) * math.pi / 4 + (math.random() - 0.5) * 0.5
-	local camera = workspace.CurrentCamera
-	local before = camera.CFrame
-	local seat = hub * CFrame.new(0, -1.5, -27) * CFrame.Angles(0, math.pi, 0)
-	camera.CameraType = Enum.CameraType.Scriptable
-	local start, last, tick = os.clock(), os.clock(), 0
-	local long = 6.6
-	while true do
-		RunService.RenderStepped:Wait()
-		local now = os.clock()
-		local q = math.min((now - start) / long, 1)
-		-- pull back, shoot forward, roll out slowly
-		local way
-		if q < 0.09 then
-			way = -0.012 * math.sin(q / 0.09 * math.pi / 2)
-		else
-			local z = (q - 0.09) / 0.91
-			local rush = if z < 0.16 then z * z / 0.32 else z - 0.08
-			local all = 0.92
-			local flat = rush / all
-			way = -0.012 + 1.012 * (1 - (1 - flat) ^ 3.2)
-		end
-		local angle = from + (to - from) * way
-		spinPower = math.clamp(math.abs(angle - wheelAngle) / math.max(now - last, 0.001) / 14, 0, 1)
-		last = now
-		local peg = math.floor(angle / (math.pi / 12))
-		if peg ~= tick then -- every lamp pushes the pointer
-			tick = peg
-			kick = math.min(kick + 0.3, 0.55)
-		end
-		wheelAngle = angle
-		local close = math.min((now - start) / 0.9, 1)
-		close = close * close * (3 - 2 * close)
-		local near = math.clamp((q - 0.55) / 0.45, 0, 1)
-		camera.CFrame = before:Lerp(seat * CFrame.new(0, near * 4.5, -near * 9) * CFrame.new((math.random() - 0.5) * spinPower * 0.12, (math.random() - 0.5) * spinPower * 0.12, 0), close)
-		if q >= 1 then
-			break
-		end
-	end
-	spinPower = 0
-	-- the winner: burst, stars, a beat to enjoy it
-	local front = hub * CFrame.new(0, 5.6 * SIZE, -1.5)
-	Effects.hit(front.Position, "royal")
-	for i = 1, 6 do
-		local a = i / 6 * math.pi * 2
-		Effects.cheer((hub * CFrame.new(math.sin(a) * 9, math.cos(a) * 9, -1.5)).Position, Color3.fromHSV(i / 6, 0.65, 1))
-	end
-	task.wait(1.3)
-	camera.CameraType = Enum.CameraType.Custom
-	wheelPrize((Catalog.Wheel :: { any })[index])
-	spinning = false
-end
-task.spawn(function()
-	while true do
-		local wait = nextSpin - os.clock()
-		wheelText.Text = if spinning then "GOOD LUCK" elseif wait <= 0 then "FREE SPIN" else string.format("NEXT SPIN %d:%02d", wait // 60, wait % 60)
-		task.wait(0.5)
-	end
-end)
 
 -- Places that open a window ---------------------------------------------------------------
 for _, spot in Config.Spots do
 	local at = anchor(spot[1].Position)
 	local window, pane = spot[4], spot[5]
 	prompt(at, spot[2], spot[3], 0, 13, function()
-		if window == "Wheel" then
-			spin()
-		elseif window == "Fly" then
+		if window == "Fly" then
 			player:SetAttribute("Practice", true)
 		else
 			Windows.open(window, if pane ~= "" then pane else nil)
@@ -676,6 +535,10 @@ RunService.Heartbeat:Connect(function()
 	if FX.ReduceMotion then
 		return
 	end
+	for i, ray in turning do
+		ray[1].Rotation = (t * ray[2] + i * 20) % 360
+		ray[1].ImageTransparency = ray[3] + 0.07 * math.sin(t * 2.2 + i)
+	end
 	local seconds = state:GetAttribute("Seconds") or -1
 	if seconds < 0 then
 		total = 0
@@ -703,24 +566,6 @@ RunService.Heartbeat:Connect(function()
 	for _, e in risers do
 		e.Color = ColorSequence.new(circleColor:Lerp(WHITE, 0.5), circleColor)
 		e.TimeScale = if seconds >= 0 then 1 else 0.6
-	end
-	-- wheel: lamps run round it, the rays turn faster and the fire grows while it spins
-	if (hub.Position - root.Position).Magnitude < 170 then
-		wheel:PivotTo(hub * CFrame.Angles(0, 0, wheelAngle))
-		kick *= 0.72
-		pointer:PivotTo(pointerHome * CFrame.Angles(0, 0, -kick))
-		for i, lamp in rimLamps do
-			local on = 0.5 + 0.5 * math.sin(i / 24 * math.pi * 6 - t * (3 + spinPower * 22))
-			lamp.Color = Color3.fromHSV((i / 24 + t * 0.12) % 1, 0.55 - on * 0.25, 0.35 + on * 0.6)
-		end
-		for i, ray in rays do
-			ray.Rotation = t * ({ 14, -30, 60 })[(i - 1) % 3 + 1] * (1 + spinPower * 5) % 360
-			ray.ImageColor3 = Color3.fromHSV((t * 0.05 + i * 0.05) % 1, 0.45, 1)
-			ray.ImageTransparency = 0.68 - spinPower * 0.3 + 0.08 * math.sin(t * 2 + i)
-		end
-		for _, e in blaze do
-			e.Rate = (e:GetAttribute("Rate") :: number) * (1 + spinPower * 2.5)
-		end
 	end
 	for i, s in shown do
 		if (s.base.Position - root.Position).Magnitude < 85 then
