@@ -49,6 +49,16 @@ function State.buy(item: any): boolean
 	return true
 end
 
+-- Crates you bought and have not opened yet
+State.Crates = {} :: { [string]: number }
+function State.crates(id: string): number
+	return State.Crates[id] or 0
+end
+function State.addCrate(id: string, count: number)
+	State.Crates[id] = math.max(0, State.crates(id) + count)
+	changed:Fire()
+end
+
 function State.add(coins: number?, gems: number?)
 	State.Coins += coins or 0
 	State.Gems += gems or 0

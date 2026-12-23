@@ -252,6 +252,11 @@ function Controls.build(gui: ScreenGui)
 		hold(thumbs, 146, 6, 108, "exit", "LEAVE", "purple", "Leave")
 		hold(thumbs, 14, 20, 112, "bolt", "SKILL", "gold", "Skill")
 	end
+	local run = Kit.area(gui, "RunButton", Vector2.new(0, 1), Vector2.new(230, -56), Vector2.new(100, 100))
+	run.Visible = touch
+	if touch then
+		hold(run, 0, 0, 100, "boost", "RUN", "green", "Run")
+	end
 
 	local function show(s: State)
 		local walking = (s.mode == "match" and not s.out or s.practice) and not s.flying
@@ -270,6 +275,7 @@ function Controls.build(gui: ScreenGui)
 			left()
 		end
 		thumbs.Visible = touch and s.flying
+		run.Visible = touch and not s.flying and not s.practice and not s.out
 		if touch then
 			GuiService.TouchControlsEnabled = not s.flying -- the joystick would be in the way
 			if not s.flying then
@@ -277,11 +283,17 @@ function Controls.build(gui: ScreenGui)
 			end
 		end
 	end
+	local landed = 0
+	player:GetAttributeChangedSignal("Flying"):Connect(function()
+		landed = os.clock()
+	end)
 	UserInputService.InputBegan:Connect(function(input, used)
 		if not used and input.KeyCode == Enum.KeyCode.Q and slots.Visible then
 			nextSkill()
-		elseif not used and input.KeyCode == Enum.KeyCode.L and not player:GetAttribute("Flying") and (player:GetAttribute("Map") or player:GetAttribute("Practice")) then
+		elseif not used and input.KeyCode == Enum.KeyCode.L and not player:GetAttribute("Flying") and player:GetAttribute("Map") then
 			Controls.leave()
+		elseif input.KeyCode == Enum.KeyCode.A and player:GetAttribute("Practice") and not player:GetAttribute("Flying") and os.clock() - landed > 0.7 and not UserInputService:GetFocusedTextBox() then
+			Controls.leave() -- you can't walk in a booth, so A means: go away. Not right after a flight, A steers the bullet
 		end
 	end)
 	-- steering with the finger: everything that is not a button counts

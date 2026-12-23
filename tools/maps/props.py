@@ -225,9 +225,11 @@ _r=K.rock
 def rock(x,z,s=1,r=0,y=0): return hull(_r(x,z,s,r,y))+[mod(f'Rock0{THEME[0]}',x,z,r,y,sx=s,sy=s,sz=s)]
 def trees(x,z,h=20,y=0):
     if THEME[0]=='snow': return hull(K.cyl(x,z,2.4,h*.5,'trunk',y))+[mod('SnowFir',x,z,(x*37+z*11)%360,y,sx=h/20,sy=h/19,sz=h/20)]
+    if THEME[0]=='sand': return hull(K.cyl(x,z,3,h*.5,'trunk',y))+[mod('Cactus',x,z,(x*37+z*11)%360,y,sx=h/22,sy=h/22,sz=h/22)]
     return hull(K.cyl(x,z,2.4,h*.5,'trunk',y))+[tree('Fir' if (x*3+z)%5>1.6 else 'Broad',x,z,h*1.25,y,(x*37+z*11)%360)]
 def bush(x,z,y=0):
     if THEME[0]=='snow': return [mod('SnowBush',x-2.2,z,20,y),mod('SnowBush',x+2.4,z+1,140,y,sx=.9,sy=.92,sz=.9),mod('SnowBush',x,z-2.4,250,y,sx=1.05,sy=1.05,sz=1.05)]
+    if THEME[0]=='sand': return [mod('DryBush',x-2.2,z,20,y,sx=1.5,sy=1.6,sz=1.5),mod('DryBush',x+2.4,z+1,140,y,sx=1.4,sy=1.4,sz=1.4),mod('DryBush',x,z-2.4,250,y,sx=1.7,sy=1.7,sz=1.7)]
     return [tree('Bush',x-2.4,z,7,y,20),tree('Bush',x+2.6,z+1,6.4,y,140),tree('Bush',x,z-2.6,7.4,y,250)]
 # --- hiding things ----------------------------------------------------------------------------------------
 def h_crate():
@@ -266,7 +268,7 @@ HM=dict(crate='HideCrate',locker='HideLocker',tarp='HideTarp',pipes='HidePipes',
 _h=K.hide
 def hide(k,x,z,r=0,y=0,note="",cam=None):
     o,h=_h(k,x,z,r,y,note,cam)
-    if k=='bush': return bush(x,z,y),h
+    if k=='bush': return [dict(q,**({'m':'Hide'+q['m']} if q['s']=='mod' else {'k':'HideBush'})) for q in bush(x,z,y)],h
     if k=='rocks': return hull(o)+[mod(f'Rock1{THEME[0]}',x,z,r,y)],h
     return hull(o)+([mod(HM[k],x,z,r,y)] if k in HM else []),h
 # --- vehicles: collision + model ------------------------------------------------------------------------------

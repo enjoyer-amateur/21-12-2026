@@ -27,6 +27,12 @@ def _cb():
     for k in [(i,j,l) for i in(-1,1) for j in(-1,1) for l in(-1,1)]: F.append((id[0,k],id[1,k],id[2,k]))
     return np.array([p for p,_ in P],float),np.array([a for _,a in P]),np.array(N,float),np.array(F)
 BP,BA,BN,BF=_cb(); BM=(np.arange(3)[None]!=BA[:,None]).astype(float)
+import colorsys
+def stuff(c):
+    h,l,v=colorsys.rgb_to_hsv(*np.clip(c,0,1)); h*=360
+    if 17<h<40 and .28<l<.66 and .22<v<.86: return 'W'
+    if 8<h<19 and .5<l<.8 and .3<v<.7: return 'X'
+    return 'R'
 class M:
     """zones: P = paint (gets its colour in the game), R = own colours, G = glows"""
     fix=True; far=False
@@ -38,6 +44,7 @@ class M:
         if at is not None: V=V+np.asarray(at,float)
         f=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); bad=(f*N[F].sum(1)).sum(1)<0; F=F.copy(); F[bad]=F[bad][:,::-1]
         c=np.broadcast_to(H(c) if not isinstance(c,np.ndarray) else c,V.shape)
+        if z=='R' and len(c) and np.ptp(c,axis=0).max()<.2: z=stuff(c.mean(0))
         s.z.setdefault(z,[]).append((V,N,F,c)); return s
     def box(s,x,y,z,w,h,d,c='#ffffff',b=.12,T=None,zone='R'):
         """x,z middle, y bottom (like the maps)"""

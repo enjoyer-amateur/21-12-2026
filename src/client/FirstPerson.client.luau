@@ -171,6 +171,7 @@ local aiming, aim = false, 0 -- wanted, and how far (0 hip, 1 scope)
 local kick, kickSide, bolt, shotAt = 0, 0, 0, 0
 local sway, bob, swing = Vector2.zero, 0, Vector2.zero
 local wasFlying = false
+local running = 0 -- 0 walking, 1 running: the rifle comes down and swings
 local recoil = CFrame.identity -- what the last shot adds to the camera right now
 local function body(fade: number) -- your own body: seen from the bullet, not through your own eyes
 	for _, d in if player.Character then player.Character:GetDescendants() else {} do
@@ -205,6 +206,7 @@ local function leave()
 	end)
 	workspace.CurrentCamera.FieldOfView = FOV
 	player:SetAttribute("Holding", false)
+	player:SetAttribute("Aiming", nil)
 	ProximityPromptService.Enabled = true
 end
 local function enter()
@@ -271,9 +273,21 @@ end)
 player:GetAttributeChangedSignal("Practice"):Connect(function()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if player:GetAttribute("Practice") and character and root then -- step to the counter and look down the lane
-		local base = Lobby.section("Range") * CFrame.new(0, 0, 8)
-		local spot = Vector3.new(base.X, root.Position.Y, base.Z)
+	if character and root and not player:GetAttribute("Practice") and not player:GetAttribute("Map") then
+		local inside = root.Anchored
+		root.Anchored = false
+		if inside then -- out again, in front of the closed range, looking at the plaza
+			local door = Lobby.Doors[player:GetAttribute("Booth") or 3] or Lobby.Doors[3]
+			character:PivotTo(door + Vector3.new(0, 4, 0))
+			local camera = workspace.CurrentCamera
+			camera.CFrame = CFrame.lookAlong(camera.CFrame.Position, door.LookVector)
+		end
+	end
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if player:GetAttribute("Practice") and character and root and humanoid then -- step into the booth and look down the lane. You stay there until you leave
+		root.Anchored = true
+		local base = Lobby.Booths[player:GetAttribute("Booth") or 3] or Lobby.Booths[3]
+		local spot = Vector3.new(base.X, base.Y + 0.68 + humanoid.HipHeight + root.Size.Y / 2, base.Z)
 		character:PivotTo(CFrame.lookAt(spot, spot + Lobby.RangeDirection))
 		local camera = workspace.CurrentCamera
 		camera.CFrame = CFrame.lookAt(camera.CFrame.Position, camera.CFrame.Position + Lobby.RangeDirection)
@@ -317,6 +331,19 @@ RunService:BindToRenderStep("RifleInHands", Enum.RenderPriority.Camera.Value + 1
 	local humanoid = alive()
 	local map = player:GetAttribute("Map")
 	local camera = workspace.CurrentCamera
+	if active and player:GetAttribute("Practice") then -- a booth is for everybody: you don't see who else stands in yours
+		local here = camera.CFrame.Position
+		for _, other in Players:GetPlayers() do
+			local root = other ~= player and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root and (root.Position - here).Magnitude < 6 then
+				for _, d in (other.Character :: Model):GetDescendants() do
+					if d:IsA("BasePart") then
+						d.LocalTransparencyModifier = 1
+					end
+				end
+			end
+		end
+	end
 	if player:GetAttribute("Practice") then -- walked away, dead or in a match: practice is over
 		local root = humanoid and humanoid.RootPart
 		if map or not root or (root.Position - Lobby.section("Range").Position).Magnitude > 48 then
@@ -363,9 +390,10 @@ RunService:BindToRenderStep("RifleInHands", Enum.RenderPriority.Camera.Value + 1
 	bolt = math.max(0, bolt - dt / BOLT_TIME)
 	kick = math.max(0, kick - dt * 4.2)
 	local wanted = if aiming and bolt <= 0 and not Windows.isOpen() then 1 else 0
-	aim = math.clamp(aim + (if wanted > aim then dt else -dt) / AIM_TIME, 0, 1)
-	if wanted == 1 and aim > 0.999 then
-		aim = 1
+	-- goes to the goal and stays exactly there (before, it jumped between 93 % and 100 % every frame: the zoom flickered)
+	aim = if wanted == 1 then math.min(1, aim + dt / AIM_TIME) else math.max(0, aim - dt / AIM_TIME)
+	if (player:GetAttribute("Aiming") == true) ~= (wanted == 1) then
+		player:SetAttribute("Aiming", if wanted == 1 then true else nil)
 	end
 	local q = aim * aim * (3 - 2 * aim)
 	local t = os.clock()
@@ -376,7 +404,11 @@ RunService:BindToRenderStep("RifleInHands", Enum.RenderPriority.Camera.Value + 1
 		recoil = CFrame.Angles(math.rad(rise * 5), math.rad(rise * kickSide * 2), 0)
 		camera.CFrame *= recoil
 	end
-	camera.FieldOfView = FOV + (SCOPE_FOV - FOV) * q
+	running += ((if player:GetAttribute("Running") then 1 else 0) - running) * math.min(1, dt * 9)
+	local fov = if aim >= 1 then SCOPE_FOV else FOV + (SCOPE_FOV - FOV) * q + running * 5 * (1 - q)
+	if math.abs(camera.FieldOfView - fov) > 0.001 then
+		camera.FieldOfView = fov
+	end
 	UserInputService.MouseDeltaSensitivity = 1 - 0.72 * q
 	local through = aim >= 0.92
 	scope.Visible = through
@@ -399,7 +431,7 @@ RunService:BindToRenderStep("RifleInHands", Enum.RenderPriority.Camera.Value + 1
 	local velocity = if humanoid.RootPart then humanoid.RootPart.AssemblyLinearVelocity else Vector3.zero
 	local speed = Vector2.new(velocity.X, velocity.Z).Magnitude
 	bob += dt * (3 + speed * 0.55)
-	local step = math.clamp(speed / 16, 0, 1.2)
+	local step = math.clamp(speed / 16, 0, 1.7)
 	swing = swing:Lerp(Vector2.new(math.cos(bob) * 0.05 * step, -math.abs(math.sin(bob)) * 0.05 * step + math.clamp(-velocity.Y * 0.004, -0.12, 0.12)), math.min(1, dt * 12))
 	local calm = 1 - 0.85 * q
 	-- bolt: the rifle leans over, the right hand pulls back and pushes forward
@@ -409,6 +441,7 @@ RunService:BindToRenderStep("RifleInHands", Enum.RenderPriority.Camera.Value + 1
 	local up = if bolt > 0.55 and shotAt == 0 then (bolt - 0.55) else 0
 	local offset = CFrame.new(swing.X * calm, swing.Y * calm + math.sin(t * 1.4) * 0.008 * calm - lean * 0.1 - up, kick * 0.32 + lean * 0.12)
 		* CFrame.Angles((sway.Y * calm) + kick * 0.13 + lean * 0.16, sway.X * calm + lean * 0.1, sway.X * 0.8 * calm - lean * 0.34)
+		* CFrame.new(-0.12 * running, -0.2 * running, 0.1 * running) * CFrame.Angles(-0.2 * running, 0.5 * running, 0.16 * running)
 	local rifleAt = camera.CFrame * offset * HIP_AT:Lerp(AIM_AT, q)
 	h.rifle:PivotTo(rifleAt)
 

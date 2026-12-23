@@ -10,14 +10,10 @@ def scene(m):
             t=M(ao=False); h=q['h']; [t.box(a*.85,0,b*.85,.3,h,.3,YEL_) for a in(-1,1) for b in(-1,1)]; [t.box(0,i*1.0+.4,b*.85,1.7,.22,.22,YEL_) for i in range(int(h)) for b in(-1,1)]; [t.box(a*.85,i*1.0+.4,0,.22,.22,1.7,YEL_) for i in range(int(h)) for a in(-1,1)]
             o=t.done()['R']; L.append(place((o[0][o[2]],o[1][o[2]].mean(1),o[3][o[2]].mean(1)),q['x'],q['y'],q['z'],q['r']))
         elif q['s']=='tree':
-            t=M(ao=False); h=q['h']
-            if q['k']=='Fir': t.cyl(0,0,0,h*.03,h*.3,'#6b4a33',8); [t.lathe([(h*w,h*y),(0,h*(y+.36))],c,10) for w,y,c in((.24,.16,'#3f7a55'),(.19,.36,'#478760'),(.13,.58,'#52966b'))]
-            elif q['k']=='Broad': t.cyl(0,0,0,h*.03,h*.5,'#6b4a33',8); t.rock(0,h*.35,0,h*.6,h*.62,h*.6,'#5f9a4c',3,2,.2,.6)
-            else: t.rock(0,0,0,h,h*.75,h,'#5f9a4c',5,1)
-            o=t.done()['R']; g=(o[0][o[2]],o[1][o[2]].mean(1),o[3][o[2]].mean(1)); L.append(place(g,q['x'],q['y'],q['z'],q['r']))
+            if q['k'] in('Fir','Broad','Bush'): h=q['h']/(22 if q['k']!='Fir' else 25); s_=h if q['k']!='Bush' else q['h']/11; L.append(place(geo('PvFir' if q['k']=='Fir' else 'PvBroad','#ffffff',P2.REG),q['x'],q['y']-(0 if q['k']!='Bush' else 9*s_),q['z'],q['r'],(s_,)*3))
     for x,z,w,d,t,dep in getattr(m,'water',[]): L.append(((lambda a:a)(np.array([[[x-w/2,t,z-d/2],[x+w/2,t,z-d/2],[x+w/2,t,z+d/2]],[[x-w/2,t,z-d/2],[x+w/2,t,z+d/2],[x-w/2,t,z+d/2]]],float)),np.array([[0,1.,0]]*2),np.repeat(H('#2f7f9e' if m.name!='Cargo Ship' else '#2470a0')[None],2,0)))
     if m.name in back.BACK:
-        o=back.BACK[m.name]().done(); [L.append((v[0][v[2]],(lambda n:n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-9))(v[1][v[2]].mean(1)),v[3][v[2]].mean(1))) for v in o.values()]
+        o=natural.back(m.name); [L.append((v[0][v[2]],(lambda n:n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-9))(v[1][v[2]].mean(1)),v[3][v[2]].mean(1))) for v in o.values()]
     return cat(L)
 def frames(name): 
     F=[f for f in MM.MAPS if f.__name__==name][0]; m=chk.ready(F); S=scene(m); print(m.name,len(S[0])); sk=SKY[m.name]; e,t,f=m.hero; k=dict(sky=sk[0],hor=sk[1],light=sk[2],R=330)

@@ -5,6 +5,44 @@ local ServerStorage = game:GetService("ServerStorage")
 local ModelBuilder = require(script.Parent.ModelBuilder)
 local MapModels = {}
 
+-- Real surfaces. The letter behind the name of a piece says what it is made of, its colours are inside the model.
+local M = Enum.Material
+local SURFACE: { [string]: Enum.Material } = {
+	K = M.Rock, S = M.Snow, D = M.Sand, N = M.Grass, O = M.LeafyGrass, B = M.Brick, T = M.ClayRoofTiles, H = M.RoofShingles,
+	W = M.Wood, C = M.Concrete, A = M.Asphalt, X = M.CorrodedMetal, V = M.Glass,
+}
+-- Painted walls of the halls: by the colour at the end of their name
+local WALLS = { brick = M.Brick, wood = M.WoodPlanks, white = M.Plaster, light = M.Plaster, concrete = M.Concrete, metal = M.Metal } :: { [string]: Enum.Material }
+local function surface(part: MeshPart, name: string, zone: string)
+	if zone == "G" then
+		part.Material = M.Neon
+	elseif zone == "P" then
+		local wall = string.match(name, "^Hall[%dx]+%u+(%l+)")
+		part.Material = if wall and WALLS[wall] then WALLS[wall] elseif string.sub(name, 1, 5) == "House" then M.Plaster else M.SmoothPlastic
+	elseif SURFACE[zone] then
+		part.Material = SURFACE[zone]
+	end
+	if zone == "V" then
+		part.Reflectance = 0.15
+	elseif zone == "N" and (name == "SnowFir" or name == "DryBush" or name == "Cactus") then
+		part.Material = M.LeafyGrass
+		part.DoubleSided = true -- branches are thin, you see them from below too
+	end
+end
+
+-- Nature and houses are solid with their exact shape, everything else has its own list of blocks (map data "Shapes").
+-- The landscape is cut into tiles, the ones with a number under 900 are close enough to fly into.
+local function solid(name: string, zone: string, tile: number): boolean
+	if string.sub(name, 1, 4) == "Back" then
+		return tile > 0 and tile < 900
+	elseif string.find(name, "^House%u") then
+		return zone ~= "V" and zone ~= "R" and zone ~= "G"
+	elseif name == "HillW" or name == "HillR" then
+		return zone == "K"
+	end
+	return string.find(name, "^Rock") ~= nil or string.find(name, "^Cliff") ~= nil or string.find(name, "^Bank%d") ~= nil or string.find(name, "^Pebbles") ~= nil or name == "Cactus"
+end
+
 local pieces: { [string]: { MeshPart } } = {}
 local ready = false
 MapModels.Pieces = pieces
@@ -22,12 +60,14 @@ function MapModels.start()
 				rest = os.clock()
 			end
 			task.spawn(function()
-				local ok, part = pcall(ModelBuilder.piece, raw, row)
+				local name, zone, tile = string.match(row[1], "^(.+)|(%a)(%d*)$")
+				local hard = solid(name :: string, zone :: string, tonumber(tile) or 0)
+				local ok, part = pcall(ModelBuilder.piece, raw, row, hard)
 				if ok then
-					local name, zone = string.match(part.Name, "^(.+)|(%a)$")
+					part:SetAttribute("Solid", if hard then true else nil)
 					part:SetAttribute("Zone", zone)
+					surface(part, name :: string, zone :: string)
 					if zone == "G" then
-						part.Material = Enum.Material.Neon
 						part.CastShadow = false
 					elseif string.sub(name :: string, 1, 4) == "Back" then
 						part.CastShadow = false

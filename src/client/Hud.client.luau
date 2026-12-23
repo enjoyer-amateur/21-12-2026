@@ -183,7 +183,15 @@ local function setMode(new: string)
 end
 Kit.button(leaveArea, { size = Vector2.new(190, 58), color = "purple", text = "LOBBY", textSize = 15, icon = "exit", iconSize = 40, group = "match", onClick = Controls.leave })
 if not Controls.Touch then
-	Controls.key(leaveArea, "L", UDim2.fromOffset(-10, -10), nil, 9)
+	local keys = {}
+	for _, key in { "L", "A" } do
+		keys[key] = Controls.key(leaveArea, key, UDim2.fromOffset(-10, -10), nil, 9)
+	end
+	local function which() -- in a booth you can't walk, there A takes you out
+		keys.A.Visible, keys.L.Visible = player:GetAttribute("Practice") == true, player:GetAttribute("Practice") ~= true
+	end
+	player:GetAttributeChangedSignal("Practice"):Connect(which)
+	which()
 end
 Windows.build(gui, MapBuilder.Data)
 Windows.OnPlay = function(index: number)

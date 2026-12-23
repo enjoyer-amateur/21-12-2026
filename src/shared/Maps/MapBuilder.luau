@@ -75,11 +75,11 @@ local function model(origin: Vector3, p: { any }, map: any, pieces: { [string]: 
 	local name = map.Names[p[1]]
 	local base = CFrame.new(origin + Vector3.new(p[2], p[3], p[4])) * CFrame.Angles(0, math.rad(p[5]), 0)
 	local scale = Vector3.new(p[7] or 1, p[8] or 1, p[9] or 1)
-	local rock = string.sub(name, 1, 4) == "Rock" -- rocks are solid themselves, everything else has its own list of shapes
 	for _, template in pieces[name] or {} do
 		local part = template:Clone()
 		part.Name = name
-		part.CanCollide, part.CanQuery = rock, rock
+		local hard = template:GetAttribute("Solid") == true -- nature and houses are solid themselves, everything else has its own list of shapes
+		part.CanCollide, part.CanQuery = hard, hard
 		part.Size = template.Size * scale
 		part.CFrame = base * CFrame.new((template:GetAttribute("Middle") :: Vector3) * scale)
 		if template:GetAttribute("Zone") == "P" and p[6] ~= 0 then
@@ -174,7 +174,7 @@ local function ladder(origin: Vector3, p: { number }, parent: Instance)
 end
 
 -- Server only. pieces: the finished meshes by model name (server/MapModels), plant: puts a tree (Lobby/Nature)
-function MapBuilder.build(index: number, pieces: { [string]: { MeshPart } }, plant: (Instance, string, CFrame, number) -> ()): Model
+function MapBuilder.build(index: number, pieces: { [string]: { MeshPart } }, plant: (Instance, string, CFrame, number, boolean?) -> ()): Model
 	local map, origin = MapData[index], MapBuilder.origin(index)
 	local place = Instance.new("Model")
 	place.Name = tostring(index)
@@ -204,7 +204,8 @@ function MapBuilder.build(index: number, pieces: { [string]: { MeshPart } }, pla
 		sign(origin, p, place)
 	end
 	for _, t in map.Trees do
-		plant(place, t[1], CFrame.new(origin + Vector3.new(t[2], t[3], t[4])) * CFrame.Angles(0, math.rad(t[6]), 0), t[5])
+		local hide = t[1] == "HideBush" -- you can get into the bushes that are hiding places
+		plant(place, if hide then "Bush" else t[1], CFrame.new(origin + Vector3.new(t[2], t[3], t[4])) * CFrame.Angles(0, math.rad(t[6]), 0), t[5], hide)
 		breathe()
 	end
 	MapBuilder.water(index, true)

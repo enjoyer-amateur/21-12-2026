@@ -5,7 +5,7 @@ import numpy as np, math, pickle, collections, props2 as P2, chk, maps2 as MM, c
 from scipy.spatial import cKDTree
 from ml import Ry
 OPEN=('stairs','grate','yellow','snowp')          # ramps under open stairs: a thin slab, not a wedge
-SKIP=('Back','SnowFir','SnowBush','SnowBank','Rock','Track','LiftCable','Fence')
+SKIP=('Back','SnowFir','SnowBush','SnowBank','Rock','Track','LiftCable','Fence','HideSnowBush','HideDryBush','House','HillR','Cactus','DryBush','Pebbles','Cliff','Bank')
 ROCKS=lambda n:n.startswith('Rock')
 _G={}
 import fixer

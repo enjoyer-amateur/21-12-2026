@@ -27,7 +27,7 @@ local MapBuilder = require(Shared:WaitForChild("Maps"):WaitForChild("MapBuilder"
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local gui = playerGui:WaitForChild("Hud") :: ScreenGui
-local lobby = workspace:WaitForChild("Lobby")
+local lobby = workspace:WaitForChild("Lobby", 120) :: Instance
 local state = ReplicatedStorage:WaitForChild("LobbyState")
 local make = Kit.make
 local WHITE = Color3.new(1, 1, 1)
@@ -311,7 +311,7 @@ do
 	Effects.idle(around, GOLD, 16)
 	make("PointLight", { Color = Color3.fromHex("ffd9a0"), Brightness = 1.4, Range = 26 }, around)
 	watchParticles(around, middle.Position, 120)
-	rays(around, 34, GOLD, 0.62)
+	rays(around, 24, GOLD, 0.66)
 	table.insert(shown, { model = gift, base = middle, turn = 0.8, float = 0.55, disc = disc, discBase = under, light = light, rings = {}, follow = {} })
 end
 
@@ -319,8 +319,9 @@ end
 for _, spot in Config.Spots do
 	local at = anchor(spot[1].Position)
 	local window, pane = spot[4], spot[5]
-	prompt(at, spot[2], spot[3], 0, 13, function()
+	prompt(at, spot[2], spot[3], 0, if window == "Fly" then 8 else 13, function()
 		if window == "Fly" then
+			player:SetAttribute("Booth", pane)
 			player:SetAttribute("Practice", true)
 		else
 			Windows.open(window, if pane ~= "" then pane else nil)
@@ -336,7 +337,7 @@ Kit.text(auraTag, "SHINE IN EVERY MATCH", 11, { Size = UDim2.new(1, 0, 0, 22), P
 for _, thing in lobby:GetDescendants() do
 	if thing:IsA("Model") then
 		if thing.Name == "Fountain" then
-			local at = anchor(thing:GetPivot().Position + Vector3.new(0, 9.6, 0))
+			local at = anchor(thing:GetPivot().Position + Vector3.new(0, 11.2, 0))
 			local a = Instance.new("Attachment")
 			a.Parent = at
 			Effects.fountain(a)
@@ -427,35 +428,94 @@ local function votes()
 	end
 end
 
--- See-through walls between the pillars round the platform, turning pictures on the floor, rising sparks
-local walls: { { Frame } } = {}
-for i = 0, 7 do
-	local a, b = Config.ring(22.5 + i * 45, Config.WallAt).Position, Config.ring(67.5 + i * 45, Config.WallAt).Position
-	local long = (a - b).Magnitude - 2
-	local plate = anchor(Vector3.zero)
-	plate.Size = Vector3.new(long, 9, 0.05)
-	plate.CFrame = CFrame.lookAt((a + b) / 2, Config.Origin) + Vector3.new(0, 4.6, 0)
-	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
-		local face = make("SurfaceGui", { Name = "Wall", Adornee = plate, Face = side, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 14, LightInfluence = 0, ResetOnSpawn = false }, tags)
-		local glow = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, face) :: Frame
-		make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.55, 0.88), NumberSequenceKeypoint.new(1, 0.5) }) }, glow)
-		local line = make("Frame", { Size = UDim2.new(1, 0, 0, 5), Position = UDim2.new(0, 0, 1, -5), BackgroundColor3 = WHITE, BackgroundTransparency = 0.25, BorderSizePixel = 0 }, face) :: Frame
-		local wave = make("Frame", { Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = WHITE, BackgroundTransparency = 0.6, BorderSizePixel = 0 }, face) :: Frame
-		table.insert(walls, { glow, line, wave })
-	end
-end
-local floorPlate = anchor(Config.Origin + Vector3.new(0, 1.72, 0))
-floorPlate.Size = Vector3.new(60, 0.05, 60)
-local floorGui = make("SurfaceGui", { Name = "Floor", Adornee = floorPlate, Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 14, LightInfluence = 0, ResetOnSpawn = false }, tags)
-local function floorPicture(texture: string, size: number, low: number): ImageLabel
-	return make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(size, size), Image = "rbxassetid://" .. string.format("%d", Effects.Textures[texture][1]), ImageTransparency = low }, floorGui) :: ImageLabel
-end
-local floorRing, floorSpiral = floorPicture("ring", 1, 0.45), floorPicture("spiral", 0.62, 0.6)
-local rising = anchor(Config.Origin + Vector3.new(0, 2, 0))
-rising.Size = Vector3.new(46, 0.4, 46)
-local risers = Effects.circle(rising, Color3.fromHex("5fd0ff"))
+-- The start platform: a line of light round it, low curtains of light between the towers, ten places that show who is in ----
 local IDLE, READY, HURRY = Color3.fromHex("4fc8ff"), Color3.fromHex("7dff8a"), Color3.fromHex("ffd24a")
 local circleColor = IDLE
+local edge = (ModelLib.prop("LandEdge", CFrame.new(Config.Origin), {}, folder):FindFirstChildWhichIsA("BasePart")) :: BasePart
+edge.Material, edge.CastShadow = Enum.Material.Neon, false
+local strips: { BasePart } = {}
+for i = 1, 4 do
+	local tower = lobby:WaitForChild("Tower" .. i, 20)
+	local strip = tower and tower:FindFirstChild("LandTower_Strip") :: BasePart?
+	if strip then
+		table.insert(strips, strip)
+	end
+end
+local walls: { { Frame } } = {}
+for i = 0, 3 do
+	local plate = anchor(Vector3.zero)
+	plate.Size = Vector3.new((Config.PadHalf - Config.PadCorner) * 2 + 4, 6, 0.05)
+	plate.CFrame = CFrame.new(Config.Origin) * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 4.25, -Config.PadHalf - 2.4)
+	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local face = make("SurfaceGui", { Name = "Wall", Adornee = plate, Face = side, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 14, LightInfluence = 0, ResetOnSpawn = false }, tags)
+		local glow = make("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, face) :: CanvasGroup
+		make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0), NumberSequenceKeypoint.new(0.8, 0), NumberSequenceKeypoint.new(1, 1) }) }, glow) -- soft at both ends
+		local light = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, glow) :: Frame
+		make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.9), NumberSequenceKeypoint.new(1, 0.45) }) }, light)
+		table.insert(walls, { light })
+	end
+end
+local GREEN = Color3.fromHex("3fd873")
+type Place = { part: BasePart, icon: ImageLabel, face: ImageLabel, who: Player? }
+local places: { Place } = {}
+for i, at in Config.Slots do
+	local part = (ModelLib.prop("LandSlot", at, {}, folder):FindFirstChildWhichIsA("BasePart")) :: BasePart
+	part.CastShadow = false
+	part.Color = Color3.fromHex("5b6db5")
+	local plate = anchor(Vector3.zero)
+	plate.Size = Vector3.new(5, 0.05, 5)
+	plate.CFrame = at + Vector3.new(0, 0.38, 0)
+	local gui = make("SurfaceGui", { Name = "Place" .. i, Adornee = plate, Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 30, LightInfluence = 0, MaxDistance = 160, ResetOnSpawn = false }, tags)
+	local icon = Kit.icon(gui, "player", 96, UDim2.fromScale(0.5, 0.5))
+	icon.ImageTransparency = 0.55
+	local face = make("ImageLabel", { Name = "Who", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.94, 0.94), BackgroundColor3 = Color3.fromHex("1c5f38"), Visible = false }, gui) :: ImageLabel
+	Kit.corner(face, 28)
+	places[i] = { part = part, icon = icon, face = face }
+end
+-- everybody who stands on the platform gets a place, with his own face on it
+local function seats()
+	local here: { [Player]: boolean } = {}
+	for _, other in Players:GetPlayers() do
+		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and not other:GetAttribute("Map") and Config.onPad(root.Position) then
+			here[other] = true
+		end
+	end
+	for _, place in places do
+		local who = place.who
+		if who and here[who] then
+			here[who] = nil
+		elseif who then
+			place.who = nil
+			place.icon.Visible, place.face.Visible = true, false
+			place.part.Material = Enum.Material.SmoothPlastic
+			FX.tween(place.part, 0.25, { Color = Color3.fromHex("5b6db5") })
+		end
+	end
+	for who in here do
+		for _, place in places do
+			if not place.who then
+				place.who = who
+				place.face.Image = "rbxthumb://type=AvatarHeadShot&id=" .. math.max(who.UserId, 1) .. "&w=150&h=150"
+				place.icon.Visible, place.face.Visible = false, true
+				place.part.Material = Enum.Material.Neon
+				FX.tween(place.part, 0.25, { Color = GREEN })
+				break
+			end
+		end
+	end
+end
+task.spawn(function()
+	while true do
+		if player:GetAttribute("Map") == nil then
+			seats()
+		end
+		task.wait(0.25)
+	end
+end)
+local rising = anchor(Config.Origin + Vector3.new(0, 2, 0))
+rising.Size = Vector3.new(44, 0.4, 44)
+local risers = Effects.circle(rising, Color3.fromHex("5fd0ff"))
 
 -- The big sign over the platform, and the same facts on your screen while you stand on it
 local top = tag(anchor(Config.Origin + Vector3.new(0, 1, 0)), 420, 110, 260, 17)
@@ -506,15 +566,6 @@ myVote()
 gather()
 
 -- Slow movement. Stops when you leave the lobby. -----------------------------------------------
--- Lamps round the platform. They fill up like a clock while the countdown runs.
-local lamps: { BasePart } = {}
-for i = 1, 48 do
-	local a = i / 48 * math.pi * 2
-	lamps[i] = make("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Size = Vector3.new(2.6, 0.5, 1.2), Material = Enum.Material.SmoothPlastic,
-		CFrame = CFrame.new(Config.Origin) * CFrame.Angles(0, a, 0) * CFrame.new(0, 1.3, Config.PadRadius + 1.1) }, folder)
-end
-local OFF = Color3.fromHex("565c6e")
-local total = 20
 local last = 0
 RunService.Heartbeat:Connect(function()
 	local t = os.clock()
@@ -530,8 +581,7 @@ RunService.Heartbeat:Connect(function()
 		onPad(false)
 		return
 	end
-	local away = root.Position - Config.Origin
-	onPad(Vector3.new(away.X, 0, away.Z).Magnitude < Config.PadRadius + 1 and math.abs(away.Y) < 14 and not player:GetAttribute("Flying") and not Windows.isOpen())
+	onPad(Config.onPad(root.Position) and not player:GetAttribute("Flying") and not Windows.isOpen())
 	if FX.ReduceMotion then
 		return
 	end
@@ -540,29 +590,19 @@ RunService.Heartbeat:Connect(function()
 		ray[1].ImageTransparency = ray[3] + 0.07 * math.sin(t * 2.2 + i)
 	end
 	local seconds = state:GetAttribute("Seconds") or -1
-	if seconds < 0 then
-		total = 0
-	else
-		total = math.max(total, seconds)
-	end
-	local filled = if seconds < 0 then 0 else 1 - (seconds - 1) / math.max(total, 1)
-	for i, lamp in lamps do
-		-- waiting: a slow soft rainbow. Countdown: the rainbow fills the circle like a clock.
-		local lit = seconds < 0 or i / #lamps <= filled
-		lamp.Color = if lit then Color3.fromHSV((i / #lamps + t * 0.06) % 1, 0.55, 0.95) else OFF
-	end
-	-- walls and floor: blue while waiting, green when people gather, yellow at the end of the countdown
+	-- light round the platform: blue while waiting, green when people gather, yellow at the end of the countdown
 	local goal = if seconds >= 0 and seconds <= 5 then HURRY elseif (state:GetAttribute("Count") or 0) > 0 then READY else IDLE
 	circleColor = circleColor:Lerp(goal, 0.12)
 	local strong = if seconds >= 0 then 0.12 + 0.1 * math.sin(t * (if seconds <= 5 then 12 else 5)) else 0.04 * math.sin(t * 2)
-	for i, wall in walls do
-		wall[1].BackgroundColor3, wall[2].BackgroundColor3, wall[3].BackgroundColor3 = circleColor, circleColor, circleColor
+	for _, wall in walls do
+		wall[1].BackgroundColor3 = circleColor
 		wall[1].BackgroundTransparency = math.clamp(0.2 - strong, 0, 1)
-		wall[3].Position = UDim2.fromScale(0, 1 - (t * 0.22 + i * 0.13) % 1)
-		wall[3].BackgroundTransparency = 0.5 + 0.5 * ((t * 0.22 + i * 0.13) % 1)
 	end
-	floorRing.Rotation, floorSpiral.Rotation = t * 12 % 360, -t * (if seconds >= 0 then 90 else 26) % 360
-	floorRing.ImageColor3, floorSpiral.ImageColor3 = circleColor, circleColor
+	local lit = circleColor:Lerp(Color3.new(), 0.18 - strong)
+	edge.Color = lit
+	for _, strip in strips do
+		strip.Color = lit
+	end
 	for _, e in risers do
 		e.Color = ColorSequence.new(circleColor:Lerp(WHITE, 0.5), circleColor)
 		e.TimeScale = if seconds >= 0 then 1 else 0.6

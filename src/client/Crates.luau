@@ -40,7 +40,7 @@ local HALF = CFrame.Angles(0, math.pi, 0)
 
 type Piece = { part: BasePart, rel: CFrame, move: Data.Move? }
 type Flier = { part: BasePart, start: number, speed: number, radius: number, high: number, wave: number, shard: boolean }
-type Box = { data: Data.Crate, base: CFrame, pieces: { Piece }, fliers: { Flier }, open: number, shake: number, light: PointLight, inside: { any }, lit: boolean, tag: BillboardGui, price: TextLabel, at: Vector3 }
+type Box = { data: Data.Crate, base: CFrame, pieces: { Piece }, fliers: { Flier }, open: number, shake: number, light: PointLight, inside: { any }, lit: boolean, tag: BillboardGui, price: TextLabel, icon: ImageLabel, at: Vector3 }
 local boxes: { Box } = {}
 local current: Box? = nil
 local folder: Folder
@@ -51,6 +51,9 @@ local function free(crate: Data.Crate): boolean
 end
 local function waiting(crate: Data.Crate): number
 	return if crate.wait then math.max(0, ((player:GetAttribute("FreeCrate") or 0) :: number) - workspace:GetServerTimeNow()) else 0
+end
+local function owned(crate: Data.Crate): boolean -- bought in the shop, not opened yet
+	return State.crates(crate.id) > 0
 end
 local function priceOf(crate: Data.Crate): string
 	local left = waiting(crate)
@@ -245,6 +248,7 @@ local function root(): BasePart?
 	return if player.Character then player.Character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
 end
 
+local from: string? = nil -- the window it was opened from
 local function close()
 	if mode == "closed" then
 		return
@@ -270,6 +274,11 @@ local function close()
 		current.tag.Enabled = true
 	end
 	current = nil
+	if from then -- opened from the shop or the collection: back to it
+		local window = from
+		from = nil
+		task.delay(0.1, Windows.open, window, if window == "Shop" then "crates" else "Crates")
+	end
 end
 
 local buttons: { GuiObject } = {}
@@ -315,15 +324,15 @@ local function look(box: Box) -- what is inside, before you open it
 	end
 	clearButtons()
 	local price = priceOf(data)
-	button(-76, 330, "green", if waiting(data) > 0 then price else "OPEN  " .. price, if free(data) then "chest" elseif data.gems then "gem" else "coin", true, function(b)
+	button(-76, 330, "green", if owned(data) then "OPEN  (x" .. State.crates(data.id) .. ")" elseif waiting(data) > 0 then price else "OPEN  " .. price, if free(data) or owned(data) then "chest" elseif data.gems then "gem" else "coin", true, function(b)
 		if busy then
 			return
-		elseif waiting(data) > 0 then
+		elseif not owned(data) and waiting(data) > 0 then
 			FX.shake(b.Parent :: GuiObject)
 			under.Text = priceOf(data)
 			Sounds.play("no")
 			return
-		elseif not free(data) and (if data.gems then State.Gems < data.gems else State.Coins < (data.coins or 0)) then
+		elseif not owned(data) and not free(data) and (if data.gems then State.Gems < data.gems else State.Coins < (data.coins or 0)) then
 			FX.shake(b.Parent :: GuiObject)
 			under.Text = if data.gems then "NOT ENOUGH GEMS" else "NOT ENOUGH COINS"
 			Sounds.play("no")
@@ -347,7 +356,7 @@ local function open(box: Box)
 	Windows.close()
 	current = box
 	before = workspace.CurrentCamera.CFrame
-	came = os.clock()
+	came = if (before.Position - box.at).Magnitude > 70 then 0 else os.clock() -- far away: no flight across the whole lobby
 	r.Anchored = true
 	player:SetAttribute("Crate", box.data.id)
 	ProximityPromptService.Enabled = false
@@ -481,7 +490,9 @@ function spin(box: Box)
 		Sounds.play("no")
 		return
 	end
-	if not free(data) then
+	if owned(data) then
+		State.addCrate(data.id, -1)
+	elseif not free(data) then
 		State.add(if data.gems then nil else -(data.coins or 0), if data.gems then -data.gems else nil)
 	end
 	if mode ~= "look" then -- the match has started in the meantime: the prize is yours all the same
@@ -732,7 +743,7 @@ function Crates.start(t: Tools)
 		local price = Kit.text(frame, "", 14, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(16, 38) })
 		local icon = Kit.icon(frame, if data.gems then "gem" else "coin", 28, UDim2.new(0.5, -46, 0, 51))
 		icon.Visible = not free(data)
-		local box: Box = { data = data, base = base, pieces = pieces, fliers = fliers, open = 0, shake = 0, light = bulb, inside = inside(inner, data), lit = false, tag = frame.Parent :: BillboardGui, price = price, at = at.Position }
+		local box: Box = { data = data, base = base, pieces = pieces, fliers = fliers, open = 0, shake = 0, light = bulb, inside = inside(inner, data), lit = false, tag = frame.Parent :: BillboardGui, price = price, icon = icon, at = at.Position }
 		boxes[i] = box
 		t.prompt(t.anchor((base * CFrame.new(0, 3, -3)).Position), data.name, "Open", 0, 10, function()
 			open(box)
@@ -748,7 +759,8 @@ function Crates.start(t: Tools)
 	task.spawn(function()
 		while true do
 			for _, box in boxes do
-				local text = priceOf(box.data)
+				local text = if owned(box.data) then "YOU HAVE " .. State.crates(box.data.id) else priceOf(box.data)
+				box.icon.Visible = not free(box.data) and not owned(box.data)
 				if box.price.Text ~= text then
 					box.price.Text = text
 					box.price.TextColor3 = if text == "FREE" then hex("a6ff8a") else WHITE
@@ -760,7 +772,7 @@ function Crates.start(t: Tools)
 	-- floating, and the lids
 	RunService.Heartbeat:Connect(function(dt)
 		local r = root()
-		if not r or player:GetAttribute("Map") or (r.Position - Config.CrateMiddle.Position).Magnitude > 110 then
+		if not r or player:GetAttribute("Map") or not current and (r.Position - Config.CrateMiddle.Position).Magnitude > 110 then
 			return
 		end
 		local now = os.clock()
@@ -806,6 +818,16 @@ function Crates.start(t: Tools)
 		end
 		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end)
+	Windows.CrateTools = { price = priceOf, free = free, waiting = waiting, open = function(id: string, window: string)
+		for _, box in boxes do
+			if box.data.id == id and mode == "closed" and not player:GetAttribute("Practice") and not player:GetAttribute("Flying") then
+				open(box)
+				from = window
+				return
+			end
+		end
+	end }
+	State.fire()
 	-- opens a crate from outside, for tests: player:SetAttribute("TestCrate", 3)
 	if RunService:IsStudio() then
 		player:GetAttributeChangedSignal("TestCrate"):Connect(function()

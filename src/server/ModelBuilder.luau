@@ -6,6 +6,13 @@ local EncodingService = game:GetService("EncodingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = script.Parent.ModelData
+-- Surfaces of the buildings and the landscape. Their colours are inside the model, the material adds the grain.
+local M = Enum.Material
+local SURFACE: { [string]: { any } } = {
+	Wood = { M.Wood, 0 }, Pave = { M.Concrete, 0 }, Stone = { M.Concrete, 0 }, Rock = { M.Rock, 0 }, Leaf = { M.LeafyGrass, 0 }, Cloth = { M.Fabric, 0 },
+	Gold = { M.SmoothPlastic, 0.12 }, Metal = { M.SmoothPlastic, 0.06 }, Glass = { M.Glass, 0, 0.6 },
+	Water = { M.SmoothPlastic, 0.15, 0.25 }, Fall = { M.SmoothPlastic, 0.05, 0.5 }, Strip = { M.Neon, 0 },
+}
 local Builder = {}
 
 function Builder.read(from: Instance): (buffer, any)
@@ -93,7 +100,15 @@ local function plain(raw: buffer, row: any, mesh: EditableMesh)
 	mesh:BatchSetFaceAttributes(mesh:BatchAdd(Enum.MeshAttribute.Face, corners), corner)
 end
 
-local function build(raw: buffer, row: any): MeshPart
+-- Things you bump into get the exact shape of their model. Everything else only has a box, which is never used:
+-- buildings bring their own list of blocks (LobbyData.Solids, map data "Shapes")
+local EXACT = { Crystal_Rock = true, Crystal_Glow = true, Table_Base = true, Table_Panel = true } :: { [string]: boolean }
+local function exact(name: string): boolean
+	return EXACT[name] or string.find(name, "^LandHedge") ~= nil or string.find(name, "^LandBoulder") ~= nil
+end
+
+-- precise: the piece is solid and needs its exact shape
+local function build(raw: buffer, row: any, precise: boolean?): MeshPart
 	local name, middle, size = row[1], row[6], row[7]
 	local mesh = AssetService:CreateEditableMesh()
 	if row[4] < 0 then
@@ -105,7 +120,7 @@ local function build(raw: buffer, row: any): MeshPart
 	if result ~= Enum.CreateContentResult.Success then
 		error("mesh content: " .. result.Name)
 	end
-	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = if string.sub(name, 1, 4) == "Rock" then Enum.CollisionFidelity.PreciseConvexDecomposition else Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = if precise or exact(name) then Enum.CollisionFidelity.PreciseConvexDecomposition else Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
 	mesh:Destroy()
 	part.Name = name
 	part.Size = size
@@ -115,6 +130,11 @@ local function build(raw: buffer, row: any): MeshPart
 	part.CanTouch = false
 	part.Material = Enum.Material.SmoothPlastic
 	part.Color = Color3.new(1, 1, 1) -- clothes have their colours inside
+	local family, zone = string.match(name, "^(%u%l+)%w*_(%w+)$")
+	if (family == "House" or family == "Land") and SURFACE[zone :: string] then
+		part.Material, part.Reflectance = SURFACE[zone :: string][1], SURFACE[zone :: string][2]
+		part.Transparency = SURFACE[zone :: string][3] or 0
+	end
 	part:SetAttribute("Middle", middle)
 	return part
 end

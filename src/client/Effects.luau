@@ -20,6 +20,7 @@ local Textures = {
 	flame = { 13857087542, GRID },
 	bolt = { 90248930916040, GRID },
 	smoke = { 13973332586, GRID },
+	haze = { "rbxasset://textures/particles/smoke_main.dds" }, -- soft, for chimneys, steam, dust and mist
 	spiral = { 15249897265 },
 	lick = { 13145063652, GRID }, -- one anime flame that curls up and breaks apart
 	flare = { 17612127081, Enum.ParticleFlipbookLayout.Grid2x2, 10 }, -- a big flame round a whole body
@@ -64,7 +65,7 @@ local function emitter(parent: Instance, texture: string, props: { [string]: any
 	local t = Textures[texture]
 	local e = Instance.new("ParticleEmitter")
 	e.Name = texture
-	e.Texture = "rbxassetid://" .. string.format("%d", t[1])
+	e.Texture = if type(t[1]) == "string" then t[1] else "rbxassetid://" .. string.format("%d", t[1])
 	if t[2] then
 		e.FlipbookLayout = t[2]
 		if t[3] then

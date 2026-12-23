@@ -99,13 +99,13 @@ function ModelLib.prop(name: string, base: CFrame, colors: { [string]: Color3 },
 		if color then
 			part.Color = color
 		end
-		if suffix == "Glow" then
+		if suffix == "Glow" or suffix == "Glow2" then
 			part.Material = Enum.Material.Neon
 			part.CastShadow = false
 		end
 		part.Size = template.Size * s
 		part.CFrame = base * HALF * CFrame.new((template:GetAttribute("Middle") :: Vector3) * s)
-		if solid and suffix ~= "Leaves" and suffix ~= "Glow" then
+		if solid and suffix ~= "Leaves" and suffix ~= "Water" and (suffix ~= "Glow" or name == "Crystal") then
 			part.CanCollide = true
 			part.CanQuery = true
 		end

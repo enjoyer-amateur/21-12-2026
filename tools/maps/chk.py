@@ -1,5 +1,5 @@
 import sys; sys.path.insert(0,'/root/mp')
-import math, maps2 as MM, core, props2 as P2, props3
+import natural, math, maps2 as MM, core, props2 as P2, props3
 S=P2.sign
 SIGNS={'Oil Rig':[S('CREW QUARTERS',-72,10.6,56.3,180,20,2.2,'#ffffff','#1d3d66'),S('PUMP HOUSE',76,9.6,24.4,180,12,1.6,'#2b2e3b','#f2c230'),S('H',178,12.4,0,0,1,1)][:2],
 'Hydro Dam':[S('HYDRO ONE',-66,13.6,71.8,0,26,3,'#ffffff','#1d5fbf'),S('DAM 1',0,53.8,11.8,0,9,2.4,'#2b2e3b','#f2c230'),S('DANGER  HIGH VOLTAGE',56,5,94.4,0,12,2,'#2b2e3b','#f2c230'),S('VISITORS',-208,47.4,51.8,0,12,1.8,'#ffffff','#3f6d58')],
@@ -9,7 +9,7 @@ SIGNS={'Oil Rig':[S('CREW QUARTERS',-72,10.6,56.3,180,20,2.2,'#ffffff','#1d3d66'
 'Cargo Ship':[S('BULLET STAR',180,-5,52.3,8,34,5,'#ffffff',''),S('BULLET STAR',180,-5,-52.3,172,34,5,'#ffffff',''),S('CREW HOUSE',-153.7,11,0,90,14,1.4,'#ffffff','#1d3d66')],
 'Frost Valley':[S('MINE No. 7',69.6,15.7,79,270,9,2,'#4a2f1a',''),S('MINE No. 7',170.4,15.7,79,90,9,2,'#4a2f1a','')]}
 def ready(F):
-    import props; props.THEME[0]='grey'; m=F(); P2.MAP[0]=m.name; m.P+=SIGNS.get(m.name,[]); Q=P2.finish(m.P); m.X=[q for q in Q if q['s'] in('mod','light','tree','sign','fx','ladder')]; m.P=[q for q in Q if q['s'] not in('mod','light','tree','sign','fx','ladder')]; m.L=[q for q in m.X if q['s']=='ladder']; return m
+    import props; props.THEME[0]='grey'; m=F(); P2.MAP[0]=m.name; m.P+=SIGNS.get(m.name,[]); m.add(natural.more(m)); Q=P2.finish(m.P); m.X=[q for q in Q if q['s'] in('mod','light','tree','sign','fx','ladder')]; m.P=[q for q in Q if q['s'] not in('mod','light','tree','sign','fx','ladder')]; m.L=[q for q in m.X if q['s']=='ladder']; return m
 if __name__=='__main__':
     for F in MM.MAPS:
         if len(sys.argv)>1 and F.__name__ not in sys.argv[1:]: continue

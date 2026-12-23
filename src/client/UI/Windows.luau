@@ -2,6 +2,7 @@
 -- The windows: Play, Shop, Collection, Quests, Daily gift, Ranks, Settings. Only one is open at a time.
 local Art = require(script.Parent.Art)
 local Catalog = require(script.Parent.Catalog)
+local CrateData = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Crates")) :: any
 local FX = require(script.Parent.FX)
 local Kit = require(script.Parent.Kit)
 local Models = require(script.Parent.Models)
@@ -60,6 +61,7 @@ function Windows.sparkle(from: GuiObject, iconName: string, count: number)
 	if FX.ReduceMotion then
 		return
 	end
+	local gui = from:FindFirstAncestorWhichIsA("SurfaceGui") or gui -- from a board in the lobby: onto that board
 	local at = from.AbsolutePosition + from.AbsoluteSize / 2 - gui.AbsolutePosition
 	for i = 1, count do
 		local star = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(at.X, at.Y), Size = UDim2.fromOffset(12, 12), ZIndex = 60 }, gui)
@@ -212,7 +214,7 @@ local function window(id: string, title: string, iconName: string, a: Color3, b:
 		make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14), PaddingRight = UDim.new(0, 16) }, frame)
 		local pane: Pane = { frame = frame, cards = {}, tab = nil, tabFill = nil }
 		if tabs then
-			local width = #text * 11 + 66
+			local width = if #tabs > 6 then #text * 10 + 54 else #text * 11 + 66 -- seven tabs still fit in one row
 			local button = make("TextButton", { Name = "Tab " .. text, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(width, 48), Position = UDim2.fromOffset(x, 94), BackgroundColor3 = Theme.Row, ZIndex = 2 }, panel)
 			Kit.corner(button, 10)
 			Kit.stroke(button, 4)
@@ -304,12 +306,98 @@ local function find(kind: string, id: string): any
 end
 Windows.find = find
 
+-- Crates. What they cost and how they open is in client/Crates.luau, it puts its functions here
+type CrateTools = { price: (any) -> string, free: (any) -> boolean, waiting: (any) -> number, open: (string, string) -> () }
+Windows.CrateTools = nil :: CrateTools?
+local function buyCrate(crate: any, button: GuiButton)
+	local tools = Windows.CrateTools
+	if not tools then
+		return
+	end
+	local holder = button.Parent :: GuiObject
+	if game:GetService("Players").LocalPlayer:GetAttribute("NoCrates") and not tools.free(crate) then
+		FX.shake(holder)
+		Windows.toast("NOT AVAILABLE IN YOUR COUNTRY", "lock", hex("8a1730"))
+		return
+	end
+	if not tools.free(crate) then
+		if (if crate.gems then State.Gems < crate.gems else State.Coins < (crate.coins or 0)) then
+			FX.shake(holder)
+			Windows.toast(if crate.gems then "NOT ENOUGH GEMS" else "NOT ENOUGH COINS", if crate.gems then "gem" else "coin", hex("8a1730"))
+			return
+		end
+		State.add(if crate.gems then nil else -(crate.coins or 0), if crate.gems then -crate.gems else nil)
+	end
+	State.addCrate(crate.id, 1)
+	Windows.sparkle(button, "star", 12)
+	Windows.toast("+1 " .. crate.name, "crate" .. (crate.tier + 1), hex("1d6b2a"))
+end
+-- How many you have, a yellow plate in the corner
+local function countBadge(parent: Instance, position: UDim2, z: number): (Frame, TextLabel)
+	local plate = make("Frame", { Name = "Count", AnchorPoint = Vector2.new(1, 0), Position = position, Size = UDim2.fromOffset(50, 32), BackgroundColor3 = Theme.Yellow, ZIndex = z }, parent) :: Frame
+	Kit.corner(plate, 9)
+	Kit.stroke(plate, 4)
+	return plate, Kit.text(plate, "", 14, { ZIndex = z + 1 })
+end
+
+local function crateCard(pane: Pane, crate: any, order: number)
+	local a, b = itemColors(crate)
+	local card, face = Kit.card(pane.frame, a, b, order)
+	table.insert(pane.cards, card)
+	if crate.tier >= 4 then
+		Kit.gleam(face, 12, "Shop", 4)
+	end
+	local picture = Kit.icon(face, "crate" .. (crate.tier + 1), 142, UDim2.new(0.5, 0, 0, 86))
+	FX.loop("Shop", function(t)
+		picture.Position = UDim2.new(0.5, 0, 0, 86 + math.sin(t * 2 + order) * 4)
+	end)
+	Kit.rarity(face, crate.rarity, UDim2.fromOffset(8, 8), Vector2.zero, "Shop")
+	Kit.text(face, crate.name, 15, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 158) })
+	local plate, count = countBadge(face, UDim2.new(1, -8, 0, 8), 8)
+	local bottom = Vector2.new(0.5, 1)
+	local buy, price = Kit.button(face, { size = Vector2.new(126, 46), position = UDim2.new(0.5, -64, 1, -10), anchor = bottom, color = "green", icon = if crate.gems then "gem" else "coin", text = "00,000", textSize = 13, iconSize = 28, group = "Shop", onClick = function(button)
+		buyCrate(crate, button)
+	end })
+	local openButton, openText = Kit.button(face, { size = Vector2.new(110, 46), position = UDim2.new(0.5, 62, 1, -10), anchor = bottom, color = "gold", text = "OPEN", textSize = 14, group = "Shop", gleam = true, onClick = function(button)
+		local tools = Windows.CrateTools
+		if tools and (State.crates(crate.id) > 0 or crate.wait and tools.waiting(crate) <= 0) then
+			tools.open(crate.id, "Shop")
+		else
+			FX.shake(button.Parent :: GuiObject)
+		end
+	end })
+	local buyHolder, openHolder = buy.Parent :: GuiObject, openButton.Parent :: GuiObject
+	local function refresh()
+		local have = State.crates(crate.id)
+		plate.Visible, count.Text = have > 0, "x" .. have
+		local tools = Windows.CrateTools
+		if crate.wait then -- the free one: only OPEN, with the time that is left
+			buyHolder.Visible = false
+			openHolder.Position, openHolder.Size = UDim2.new(0.5, 0, 1, -10), UDim2.fromOffset(190, 46);
+			(openText :: TextLabel).Text = if tools and tools.waiting(crate) > 0 then string.gsub(tools.price(crate), "FREE IN ", "") else "OPEN FREE"
+		else
+			(price :: TextLabel).Text = if tools and tools.free(crate) then "FREE" else commas(crate.gems or crate.coins)
+			openHolder.Visible = have > 0
+			buyHolder.Position = UDim2.new(0.5, if have > 0 then -64 else 0, 1, -10)
+		end
+	end
+	State.Changed:Connect(refresh)
+	refresh()
+	local last = 0
+	FX.loop("Shop", function(t)
+		if t - last > 0.5 then
+			last = t
+			refresh()
+		end
+	end)
+end
+
 local function soon()
 	Windows.toast("COMING SOON", "robux")
 end
 
 local function buildShop()
-	local w = window("Shop", "SHOP", "shop", hex("ffe14d"), hex("ff6a00"), { { "featured", "OFFERS", "robux" }, { "rifles", "RIFLES", "target" }, { "bullets", "BULLETS", "rocket" }, { "skins", "SKINS", "player" }, { "auras", "AURAS", "star" }, { "coins", "COINS", "coin" } })
+	local w = window("Shop", "SHOP", "shop", hex("ffe14d"), hex("ff6a00"), { { "featured", "OFFERS", "robux" }, { "crates", "CRATES", "crate5" }, { "rifles", "RIFLES", "target" }, { "bullets", "BULLETS", "rocket" }, { "skins", "SKINS", "player" }, { "auras", "AURAS", "star" }, { "coins", "COINS", "coin" } })
 	local pane = w.panes.featured
 	for i, offer in State.Offers :: { any } do
 		local c = Skins.Auras[offer.id]
@@ -357,6 +445,10 @@ local function buildShop()
 			end
 		end
 	end
+	grid(w.panes.crates, Vector2.new(264, 246), 15)
+	for i, crate in CrateData.List :: { any } do
+		crateCard(w.panes.crates, crate, i)
+	end
 	grid(w.panes.coins, Vector2.new(194, 190), 15)
 	for row, list in { Catalog.Coins, Catalog.Gems } do
 		for i, offer in list :: { any } do
@@ -377,7 +469,7 @@ local function buildShop()
 end
 
 local function buildCollection()
-	local w = window("Collection", "COLLECTION", "collection", hex("d68bff"), hex("7c22d6"), { { "Rifles", "RIFLES", "target" }, { "Bullets", "BULLETS", "rocket" }, { "Players", "SKINS", "player" }, { "Auras", "AURAS", "star" } })
+	local w = window("Collection", "COLLECTION", "collection", hex("d68bff"), hex("7c22d6"), { { "Rifles", "RIFLES", "target" }, { "Bullets", "BULLETS", "rocket" }, { "Players", "SKINS", "player" }, { "Auras", "AURAS", "star" }, { "Crates", "CRATES", "crate5" } })
 	-- Right side: the chosen item, turning slowly
 	local detail = Kit.panel(w.body, UDim2.new(0, 238, 1, -24), UDim2.new(1, -250, 0, 12), 12, Theme.Slate, "weld")
 	detail.ZIndex = 6
@@ -396,6 +488,8 @@ local function buildCollection()
 	local tagHolder = make("Frame", { Name = "TagHolder", Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 246), BackgroundTransparency = 1, ZIndex = 5 }, detail)
 	local buttons: { [string]: GuiObject } = {}
 	local selected: { [string]: string } = table.clone(State.Equipped)
+	selected.Crates = "common"
+	local odds = make("Frame", { Name = "Odds", Size = UDim2.new(1, -24, 0, 78), Position = UDim2.fromOffset(12, 269), BackgroundTransparency = 1, ZIndex = 5 }, detail)
 	local stop: (() -> ())? = nil
 	local refreshDetail: () -> ()
 	local function action(key: string, text: string, color: string, iconName: string, click: (GuiButton) -> ())
@@ -408,12 +502,61 @@ local function buildCollection()
 		State.fire()
 	end)
 	action("on", "EQUIPPED", "grey", "check", function() end)
+	action("crate", "OPEN", "gold", "chest", function(button)
+		local tools = Windows.CrateTools
+		if tools and State.crates(selected.Crates) > 0 or tools and CrateData.byId[selected.Crates].wait and tools.waiting(CrateData.byId[selected.Crates]) <= 0 then
+			(tools :: CrateTools).open(selected.Crates, "Collection")
+		else
+			FX.shake(button.Parent :: GuiObject)
+		end
+	end)
 	action("shop", "GET IT", "gold", "shop", function()
+		if w.shown == "Crates" then
+			Windows.open("Shop", "crates")
+			return
+		end
 		Windows.open("Shop", if (find(w.shown, selected[w.shown]) or {}).set then "featured" else (({ Rifles = "rifles", Bullets = "bullets", Players = "skins", Auras = "auras" } :: any)[w.shown]))
 	end)
 	local shownItem = ""
+	-- a crate: its picture, how many you have, what is inside
+	local function crateDetail()
+		local crate = CrateData.byId[selected.Crates]
+		local have = State.crates(crate.id)
+		if shownItem ~= "Crates" .. crate.id then
+			shownItem = "Crates" .. crate.id
+			if stop then
+				stop()
+			end
+			holder:ClearAllChildren()
+			odds:ClearAllChildren()
+			local picture = Kit.icon(holder, "crate" .. (crate.tier + 1), 178, UDim2.fromScale(0.5, 0.5))
+			stop = FX.loop("Collection", function(t)
+				picture.Position = UDim2.new(0.5, 0, 0.5, math.sin(t * 2) * 5)
+			end)
+			local a, b = itemColors(crate)
+			stageFill.Color = ColorSequence.new(a, b)
+			name.Text = crate.name
+			tagHolder:ClearAllChildren()
+			Kit.rarity(tagHolder, crate.rarity, UDim2.fromScale(0.5, 0))
+			for i, chance in crate.chances do
+				local x, y = (i - 1) % 2 * 108, (i - 1) // 2 * 25
+				Kit.text(odds, chance[1], 9, { Size = UDim2.fromOffset(74, 20), Position = UDim2.fromOffset(x, y), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.Rarity[chance[1]][1] })
+				Kit.text(odds, chance[2] .. "%", 9, { Size = UDim2.fromOffset(100, 20), Position = UDim2.fromOffset(x, y), TextXAlignment = Enum.TextXAlignment.Right })
+			end
+			FX.bump(stage)
+		end
+		local can = have > 0 or crate.wait ~= nil
+		buttons.equip.Visible, buttons.on.Visible = false, false
+		buttons.crate.Visible, buttons.shop.Visible = can, not can
+	end
 	refreshDetail = function()
 		local kind = w.shown
+		odds.Visible = kind == "Crates"
+		if kind == "Crates" then
+			crateDetail()
+			return
+		end
+		buttons.crate.Visible = false
 		local item = find(kind, selected[kind] or "")
 		if not item then
 			return
@@ -446,6 +589,32 @@ local function buildCollection()
 				refreshDetail()
 			end
 		end)
+		if kind == "Crates" then
+			for i, crate in CrateData.List :: { any } do
+				local a, b = itemColors(crate)
+				local card, face = Kit.card(pane.frame, a, b, i)
+				table.insert(pane.cards, card)
+				local picture = Kit.icon(face, "crate" .. i, 104, UDim2.new(0.5, 0, 0, 66))
+				Kit.text(face, string.gsub(crate.name, " CRATE", ""), 13, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 119) })
+				local chosen = Kit.stroke(make("Frame", { Name = "Chosen", Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), BackgroundTransparency = 1, ZIndex = 8 }, face), 3, WHITE)
+				Kit.corner(chosen.Parent :: Instance, 9)
+				local plate, count = countBadge(face, UDim2.new(1, -8, 0, 8), 8)
+				local hit = make("TextButton", { Name = "Pick", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 }, face)
+				local function refresh()
+					local have = State.crates(crate.id)
+					plate.Visible, count.Text = have > 0, "x" .. have
+					picture.ImageTransparency = if have > 0 or crate.wait then 0 else 0.45;
+					(chosen.Parent :: GuiObject).Visible = selected.Crates == crate.id
+				end
+				hit.Activated:Connect(function()
+					selected.Crates = crate.id
+					State.fire()
+				end)
+				State.Changed:Connect(refresh)
+				refresh()
+			end
+			continue
+		end
 		for i, item in (Catalog :: any)[kind] do
 			local a, b = itemColors(item)
 			local card, face = Kit.card(pane.frame, a, b, i)
@@ -496,16 +665,16 @@ local function reward(parent: Instance, coins: number?, gems: number?, y: number
 	end
 end
 
-local function buildQuests()
-	local w = window("Quests", "QUESTS", "quests", hex("8cff6b"), hex("1f9e2c"))
-	local pane = w.panes.main
+-- The quests as rows. Used by the window and by the board in the lobby (Boards.client), both always show the same.
+function Windows.questRows(parent: Instance, group: string, step: number): { Frame }
+	local rows = {}
 	for i, quest in Catalog.Quests :: { any } do
-		local slot = make("Frame", { Name = "Slot", Size = UDim2.fromOffset(823, 98), Position = UDim2.fromOffset(2, (i - 1) * 110), BackgroundTransparency = 1, ZIndex = 4 }, pane.frame)
+		local slot = make("Frame", { Name = "Slot", Size = UDim2.fromOffset(823, 98), Position = UDim2.fromOffset(2, (i - 1) * step), BackgroundTransparency = 1, ZIndex = 4 }, parent)
 		local row = make("Frame", { Name = "Row", Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = if quest.have >= quest.need then hex("1f5a2b") else Theme.Row, ZIndex = 4 }, slot)
 		Kit.corner(row, 12)
 		Kit.stroke(row, 4)
 		Kit.tile(row, "halftone", 16, 0.9, 12, 4)
-		table.insert(pane.cards, row)
+		rows[i] = row
 		Kit.icon(row, quest.icon, 70, UDim2.new(0, 50, 0.5, 0))
 		Kit.text(row, quest.name, 15, { Size = UDim2.fromOffset(330, 22), Position = UDim2.fromOffset(100, 17), TextXAlignment = Enum.TextXAlignment.Left })
 		local green = Theme.Buttons.green
@@ -513,15 +682,33 @@ local function buildQuests()
 		Kit.icon(row, if quest.coins then "coin" else "gem", 46, UDim2.new(0, 498, 0.5, 0))
 		Kit.text(row, "+" .. (quest.coins or quest.gems), 16, { Size = UDim2.fromOffset(90, 24), Position = UDim2.new(0, 526, 0.5, -12), TextXAlignment = Enum.TextXAlignment.Left })
 		if quest.have >= quest.need then
-			Kit.button(row, { size = Vector2.new(150, 58), position = UDim2.new(1, -18, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "gold", text = "CLAIM", textSize = 17, group = "Quests", gleam = true, onClick = function(button)
-				(button.Parent :: GuiObject).Visible = false
+			local check = Kit.icon(row, "check", 58, UDim2.new(1, -92, 0.5, 0))
+			local claim = Kit.button(row, { size = Vector2.new(150, 58), position = UDim2.new(1, -18, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "gold", text = "CLAIM", textSize = 17, group = group, gleam = true, onClick = function(button)
+				if quest.claimed then
+					return
+				end
+				quest.claimed = true
 				Windows.sparkle(button, if quest.coins then "coin" else "gem", 16)
-				Kit.icon(row, "check", 58, UDim2.new(1, -92, 0.5, 0))
 				State.add(quest.coins, quest.gems)
 			end })
+			local function refresh()
+				check.Visible = quest.claimed == true;
+				(claim.Parent :: GuiObject).Visible = not quest.claimed
+			end
+			State.Changed:Connect(refresh)
+			refresh()
 		else
 			Kit.text(row, math.floor(quest.have / quest.need * 100) .. "%", 18, { Size = UDim2.fromOffset(150, 30), Position = UDim2.new(1, -168, 0.5, -15), TextColor3 = Theme.Mute })
 		end
+	end
+	return rows
+end
+
+local function buildQuests()
+	local w = window("Quests", "QUESTS", "quests", hex("8cff6b"), hex("1f9e2c"))
+	local pane = w.panes.main
+	for _, row in Windows.questRows(pane.frame, "Quests", 110) do
+		table.insert(pane.cards, row)
 	end
 end
 

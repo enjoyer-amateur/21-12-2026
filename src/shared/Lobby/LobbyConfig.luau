@@ -1,15 +1,17 @@
 --!strict
 -- The lobby: where everything stands and the rules for gathering.
--- Three zones round the platform: SHOPS on the left, REWARDS on the right, TRAINING straight ahead.
+-- Plaza with the platform in the middle, four avenues, a promenade that passes all seven buildings:
+-- shops on the left, rewards on the right, practice straight ahead. Buildings and paving: tools/models/lobby.
 -- Angles go clockwise, 0 is straight ahead from the spawn.
 local hex = Color3.fromHex
 local Config = {}
 
 Config.Origin = Vector3.new(1400, 200, 1300)
-Config.Size = 1.35 -- how much bigger the stalls are than they were drawn
+Config.Size = 1.35 -- places inside a building are written in the size of the first drawing
 Config.SectionRadius = 122
 Config.WallRadius = 175
-Config.PadRadius = 30
+Config.PadHalf = 27 -- the start platform is a square with round corners: half of its side, radius of the corners
+Config.PadCorner = 12
 Config.SpawnAngle = 180
 Config.SpawnRadius = 118
 
@@ -20,7 +22,7 @@ Config.FullCountdown = 5
 Config.VoteMaps = { "Oil Rig", "Hydro Dam", "Airport", "Rocket Base", "Rail Yard", "Cargo Ship", "Frost Valley" } -- three of them by chance
 Config.MapColors = { hex("ff9f2e"), hex("38b6ff"), hex("ff5fae") } -- frames of the three map screens
 Config.GrassFill = 0.53 -- 0.5 = level with the ground, 0.1 more = 0.4 studs higher
-Config.WallAt = 36 -- the see-through walls round the platform
+Config.TowerAt = 41.5 -- the four light towers at the corners of the platform
 
 Config.Sections = {
 	-- SHOPS
@@ -35,18 +37,24 @@ Config.Sections = {
 	Bank = { angle = 135, title = "COIN BANK", icon = "coin", color = hex("35bf58"), dark = hex("12652a") },
 } :: { [string]: { angle: number, title: string, icon: string, color: Color3, dark: Color3 } }
 
--- Gates over the paths, so you understand the lobby at one look
-Config.Zones = {
-	{ angle = 270, title = "SHOPS", icon = "shop", color = hex("2f80f5"), dark = hex("16408f") },
-	{ angle = 0, title = "TRAINING", icon = "bolt", color = hex("ef4352"), dark = hex("8c1522") },
-	{ angle = 90, title = "REWARDS", icon = "gift", color = hex("f7a81f"), dark = hex("8a5200") },
-}
-
 -- A place on a ring that looks at the middle. Local -Z goes to the middle, +Z to the wall.
 function Config.ring(angle: number, radius: number): CFrame
 	local a = math.rad(angle)
 	local position = Config.Origin + Vector3.new(math.sin(a) * radius, 0, -math.cos(a) * radius)
 	return CFrame.lookAt(position, Config.Origin)
+end
+
+-- Is this place on the start platform?
+function Config.onPad(position: Vector3): boolean
+	local d = position - Config.Origin
+	local straight = Config.PadHalf - Config.PadCorner
+	local x, z = math.max(math.abs(d.X) - straight, 0), math.max(math.abs(d.Z) - straight, 0)
+	return math.abs(d.Y) < 14 and x * x + z * z < (Config.PadCorner + 1) ^ 2
+end
+-- The ten places on it, two rows of five. They fill up from the front, left and right in turn
+Config.Slots = {} :: { CFrame }
+for i = 1, Config.MaxPlayers do
+	Config.Slots[i] = CFrame.new(Config.Origin + Vector3.new(if i % 2 == 1 then -17.5 else 17.5, 1.6, (2 - (i - 1) // 2) * 7.9))
 end
 
 function Config.section(name: string): CFrame
@@ -58,7 +66,24 @@ local function inside(name: string, x: number, y: number, z: number): CFrame
 	return Config.section(name) * CFrame.new(x * Config.Size, y * Config.Size, z * Config.Size)
 end
 
-Config.Gift = inside("Daily", 10.2, 0, 6.5) -- the big present floats and turns here
+Config.Gift = inside("Daily", 10.2, 0.68, 5.2) -- the big present floats and turns here
+
+-- A point of a building as it was modelled (front +Z, real studs)
+function Config.on(name: string, x: number, y: number, z: number): CFrame
+	return Config.section(name) * CFrame.new(-x, y, -z)
+end
+-- Screens on boards: place, width, height (client/Boards)
+Config.Boards = {
+	Quests = { Config.on("Daily", 15.6, 11.35, -6.05), 21.4, 16 },
+	-- the outer panels of the Hall of Fame are turned to the middle
+	Stats = { Config.on("Ranks", -22.6, 10.4, -12) * CFrame.Angles(0, math.rad(28), 0) * CFrame.new(0, 0, -0.3), 14.8, 11.4 },
+	Ranks = { Config.on("Ranks", 22.6, 10.4, -12) * CFrame.Angles(0, math.rad(-28), 0) * CFrame.new(0, 0, -0.3), 14.8, 11.4 },
+} :: { [string]: { any } }
+-- Street lamps on the grass behind the kerb: angle, distance from the middle
+Config.Lamps = {
+	{ 348.8, 70 }, { 11.2, 70 }, { 78.8, 70 }, { 101.2, 70 }, { 258.8, 70 }, { 281.2, 70 }, { 45, 89.5 }, { 315, 89.5 }, { 20, 90.5 }, { 340, 90.5 }, { 70, 90.5 },
+	{ 290, 90.5 }, { 110, 90.5 }, { 250, 90.5 }, { 21, 111 }, { 67.5, 111 }, { 111, 111 }, { 250, 111 }, { 292, 111 }, { 337.5, 111 }, { 203, 111 },
+}
 Config.Spawn = Config.ring(Config.SpawnAngle, Config.SpawnRadius)
 Config.Auras = Config.ring(202.5, 75)
 -- Six crates on the right of the way in (the auras are on the left), looking at people who arrive. Two rows with wide gaps:
@@ -73,7 +98,7 @@ end
 -- Special offers: three places on the other side of the arrival, they look at people who come in
 Config.Offers = {} :: { CFrame }
 for i = 1, 3 do
-	local at = Config.Spawn * CFrame.new(31, 0, -12 + (i - 1) * 10)
+	local at = Config.Spawn * CFrame.new(31, 0, -14 + (i - 1) * 12.5)
 	Config.Offers[i] = CFrame.lookAt(at.Position, (Config.Spawn * CFrame.new(4, 0, -14)).Position)
 end
 
@@ -105,15 +130,12 @@ end
 
 -- Things you walk up to. where, thing, action, window, tab
 Config.Spots = {
-	{ inside("Bank", 11, 2.4, 1), "Coins", "Get coins", "Shop", "coins" },
-	{ inside("Bank", -11, 2.4, 1), "Gems", "Get gems", "Shop", "coins" },
+	{ Config.on("Bank", 25, 3.6, 7), "Coins", "Get coins", "Shop", "coins" },
+	{ Config.on("Bank", 15.6, 3.6, 8), "Gems", "Get gems", "Shop", "coins" },
 	{ inside("Daily", 9, 2.4, -2), "Daily gift", "Open", "Daily", "" },
-	{ inside("Daily", -11, 2.4, 2), "Quest board", "Read", "Quests", "" },
-	{ inside("Ranks", 0, 2.4, 0), "Hall of fame", "See ranks", "Ranks", "" },
+	{ Config.on("Ranks", 0, 3.6, 4), "Hall of fame", "See ranks", "Ranks", "" },
 	{ inside("Studio", 0, 2.4, -1), "Your collection", "Look inside", "Collection", "Players" },
-	{ inside("Range", 0, 2.4, 11), "Practice", "Take your rifle", "Fly", "" },
 	{ Config.Offers[2] * CFrame.new(0, 3, -5), "Special offers", "Look at the sets", "Shop", "featured" },
-	{ inside("Range", 21, 2.4, 0), "Map board", "Visit a map", "Play", "" },
 } :: { { any } }
 
 -- Practice range: distance from the counter, side, height
@@ -128,5 +150,14 @@ for i, t in { { 26, 0, 7 }, { 44, -7, 11 }, { 60, 8, 13 }, { 78, -4, 10 }, { 98,
 	Config.Rings[i] = inside("Range", t[2], t[3], 14 + t[1])
 end
 Config.RangeDirection = -Config.section("Range").LookVector
+-- Five booths at the counter, behind the closed front: E outside takes you in, A (or the button) brings you out again.
+-- Everybody can use every booth at any time, each player has his own targets
+Config.Booths = {} :: { CFrame }
+Config.Doors = {} :: { CFrame } -- where you stand when you come out
+for i = 1, 5 do
+	Config.Booths[i] = inside("Range", (3 - i) * 7.6, 0, 8)
+	Config.Doors[i] = Config.on("Range", (i - 3) * 10.26, 0, 9)
+	table.insert(Config.Spots, { Config.on("Range", (i - 3) * 10.26, 3, 4.4), "Practice", "Shoot", "Fly", i })
+end
 
 return Config

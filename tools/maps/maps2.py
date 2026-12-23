@@ -53,7 +53,9 @@ def hydro_dam():
     m.blue=(-212,-6,36); m.red=(212,2,36)
     # land
     m.add(box(-200,8,80,144,40,g,-4),box(202,0,76,128,40,g,-4),box(-136,76,48,72,22,g,-4),box(140,70,48,76,22,g,-4),slab(-160,12,-22,160,0,(),4,g),slab(22,12,164,160,0,(),4,g),box(0,86,44,148,3,"stone",-7),box(0,86,43.6,147,.2,"riverw",-2.6,deco=True))
-    m.add(box(-200,120,80,80,38,"rock",-4),box(202,112,76,96,38,"rock",-4),box(-136,136,48,48,20,"rock",-4),box(140,134,48,52,20,"rock",-4))
+    m.add(box(-200,120,80,80,38,g,-4),box(202,112,76,96,38,g,-4),box(-136,136,48,48,20,g,-4),box(140,134,48,52,20,g,-4))
+    m.add([tree(x,z,h,34) for x,z,h in((-226,96,26),(-206,140,30),(-184,150,24),(-232,146,28),(-180,104,22),(186,84,24),(222,100,29),(206,142,26),(230,150,30),(182,150,22))],[tree(x,z,h,16) for x,z,h in((-150,150,22),(-122,146,20),(-140,122,24),(126,150,22),(152,146,25),(146,120,20))],rock(-204,112,1.2,20,34),rock(204,118,1.3,60,34),rock(-124,128,.9,10,16),rock(130,128,.9,80,16))
+    m.add([mod(f"Cliff{w}x{d}",x,z,0,-4) for x,z,w,d in((-200,8,80,144),(202,0,76,128),(-136,76,48,72),(140,70,48,76),(-200,120,80,80),(202,112,76,96),(-136,136,48,48),(140,134,48,52))])
     m.water=[(0,-372,1400,720,26,12)]
     # dam: thick wall, road on top
     m.add(box(0,0,326,24,40,"concrete",-4),box(0,17,300,2,34,"concrete",-2),[box(x,15.5,6,9,34,"concrete2",-2) for x in(-150,-104,-62,-30,30,62,104,150)])
@@ -158,7 +160,7 @@ def rocket_base():
     m.add(pipes_over(-45,-118,-23,-49,15,3),box(-22,-44,10,6,5,"metal",12),barrier(-76,-98,40,1),hall(-120,-148,24,18,11,0,0,"XWDB","yellow","roof",9),kit.ladder_at(-120,-148,26,20,0,0,12,"W",-5),hull(hc(-84,-154,26,8,"rust",2,0),box(-84,-154,16,6,2,"dark")),mod("Vessel26x8",-84,-154,0,0,"#b5673f"),fence(-126,-168,-30,-168),fence(-128,-130,-128,-96),container(-14,-142,15,"cargo"),box_truck(18,-120,60,"cargo2"))
     m.hide("spot",-96,-116,45,0,"Under the fuel sphere",(-116,8,-94)); m.hide("pipes",-14,-104,20,0,"Pipe stack at the fuel farm"); m.hide("spot",16.5,-117,150,2.8,"In the blue truck")
     # radar hill
-    m.add(cyl(150,-108,96,7,"grass2"),cyl(152,-112,66,7,"grass2",7),cyl(154,-114,30,5,"concrete2",14),hull(cyl(154,-114,6,14,"metal",19),box(153,-113,5,20,18,"white",32,35)),mod("Radar",154,-114,215,19),up(94,-52,0,117,-75,7,12,"path"),up(152,-66,7,152,-79.6,14,11,"path"),up(226,-104,0,197.4,-107,7,12,"path"),rock(174,-126,.9,40,14),rock(186,-88,.9,10,7),tree(148,-150,18,7),hall(176,-104,18,14,10,30,7,"DWWX","concrete","roof",8) if 0 else [])
+    m.add(hull(cyl(150,-108,96,7,"grass2"),cyl(152,-112,66,7,"grass2",7)),mod("HillR",150,-108),cyl(154,-114,30,5,"concrete2",14),hull(cyl(154,-114,6,14,"metal",19),box(153,-113,5,20,18,"white",32,35)),mod("Radar",154,-114,215,19),up(94,-52,0,117,-75,7,12,"path"),up(152,-66,7,152,-79.6,14,11,"path"),up(226,-104,0,197.4,-107,7,12,"path"),rock(174,-126,.9,40,14),rock(186,-88,.9,10,7),tree(148,-150,18,7),hall(176,-104,18,14,10,30,7,"DWWX","concrete","roof",8) if 0 else [])
     m.hide("rocks",110.6,-114,-90,7,"Rock den on radar hill"); m.hide("bush",128,-76,0,7,"Bush on the slope")
     # crew building and supply yard (red)
     m.add(hall(214,84,44,30,13,0,0,"DWXW","cargo2","roof"),kit.ladder_at(214,84,46,32,0,0,14,"S",12),barrier(196,30,90,3),container(188,62,0,"yellow"),fuel_truck(200,-8,75,"cargo"),crates(206,-40,30),container(120,64,20,"cargo",0,True),container(123.1,72.5,20,"cargo2"),container(121.6,68.3,20,"light2",9.1),kit.ladder_at(123.1,72.5,23.4,8.4,20,0,18.2,"S",5,0),box_truck(92,104,-10,"yellow"),hull(hc(98,-34,22,9,"white",2,70),box(98,-34,14,7,2,"dark",0,70)),mod("Vessel22x9",98,-34,70,0,"#eef1f4"),barrier(120,-20,20,3),barrier(108,34,100,2),hull(K.tower_legs(70,146,16,40,"metal",0,13,1.4),cyl(70,146,26,16,"white",41),cyl(70,146,3,40,"white",0)),mod("WaterTower",70,146),kit.ladder(70,146+16.7,0,44.2,0),hull([box(70+14.5*math.cos(a),146+14.5*math.sin(a),4.4,4.2,.6,"white",43.6,-math.degrees(a)) for a in [i*math.pi/10 for i in range(20)]]),container(150,146,-15,"cargo"),rock(200,150,1.1,10),rock(110,152,.9,50),rock(-73,154,.9,20),rock(-20,150,.8,70),rock(-226,150,1.2,0),box(20,150,10,8,6,"wood"),barrier(-6,96,20,3),container(-70,130,10,"yellow"),fuel_truck(34,102,5))
@@ -251,7 +253,7 @@ def cargo_ship():
     return m
 def frost_valley():
     props.THEME[0]="snow"; m=Map("Frost Valley","A snowed in village on both sides of a frozen river",(480,360)); m.blue=(-206,150,0); m.red=(206,-150,0)
-    m.add(slab(-240,-180,240,180,0,[(-15,-180,15,180)],3,"snow"),box(0,0,31,360,2,"ice",-10),[box(s*14.6,z,1.2,d,8,"rock",-8) for s in(-1,1) for z,d in((-148,64),(-38,52),(38,52),(112,40) )],[ramp(s*22,z,14,18,8,"snow",-8,-s*90) if 0 else [] for s in(-1,1) for z in(0,)])
+    m.add(slab(-240,-180,240,180,0,[(-15,-180,15,180)],3,"snow"),box(0,0,31,360,2,"ice",-10),[[box(s*14.6,z,1.2,d,8,"rock",-8),mod(f"Bank{d}",s*14.6,z,0,-8)] for s in(-1,1) for z,d in((-148,64),(-38,52),(38,52),(112,40) )],[ramp(s*22,z,14,18,8,"snow",-8,-s*90) if 0 else [] for s in(-1,1) for z in(0,)])
     # ways down to the ice: ramps cut into the banks run along the river
     m.add(ramp(-8,-108,13,28,8,"snow",-8,0) if 0 else [],up(-9,-88,-8,-9,-116,0,12,"snowp") if 0 else [],[ramp(-9,74,11,22,8,"snow",-8,180),box(-21,90,14,14,3,"snow",-3) if 0 else [],ramp(9,-74,11,22,8,"snow",-8,0)],box(-9,88,12,8,2,"snow",-2),box(9,-88,12,8,2,"snow",-2),box(9,152,12,22,2,"snow",-2),ramp(9,130,11,22,8,"snow",-8,180),box(-9,-152,12,22,2,"snow",-2),ramp(-9,-130,11,22,8,"snow",-8,0))
     # bridges

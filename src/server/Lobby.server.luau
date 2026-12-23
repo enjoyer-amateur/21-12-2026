@@ -20,17 +20,15 @@ local TEST = RunService:IsStudio() or require(Shared.Test).On
 local MIN = if TEST then 1 else Config.MinPlayers
 local COUNTDOWN = if TEST then 10 else Config.Countdown
 
-local old = workspace:FindFirstChild("MapPrototypes") -- the grey first version of the maps that is saved in the place
-if old then
-	old:Destroy()
-end
-for _, thing in workspace:GetChildren() do
-	if thing:IsA("SpawnLocation") then
-		thing.Enabled = false
-	end
-end
+Players.CharacterAutoLoads = false -- nobody appears before there is a floor to stand on
 ModelBuilder.build() -- first the shapes, the lobby is made of them
 LobbyBuilder.build()
+Players.CharacterAutoLoads = true
+for _, player in Players:GetPlayers() do
+	if not player.Character then
+		task.spawn(player.LoadCharacterAsync, player)
+	end
+end
 Atmosphere.apply()
 MapModels.start()
 
@@ -78,8 +76,7 @@ local function waiting(): { Player }
 	for _, player in Players:GetPlayers() do
 		local _, root = alive(player)
 		if root and not player:GetAttribute("Map") and not player:GetAttribute("Loading") then
-			local away = root.Position - Config.Origin
-			if Vector3.new(away.X, 0, away.Z).Magnitude < Config.PadRadius + 1 and math.abs(away.Y) < 14 then
+			if Config.onPad(root.Position) then
 				table.insert(list, player)
 			end
 		end

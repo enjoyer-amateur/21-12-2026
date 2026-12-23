@@ -86,15 +86,15 @@ local Fixed: { [string]: (Vector3, number) -> () } = {
 	flare = function(at, s)
 		local p = spot(at, Vector3.new(1.5, 1, 1.5) * s)
 		emitter(p, "lick", { Enabled = true, Rate = 34, Color = FIRE, LightEmission = 0.85, Brightness = 2, Lifetime = NumberRange.new(0.7, 1.2), Speed = NumberRange.new(8, 14), SpreadAngle = Vector2.new(12, 12), Acceleration = Vector3.new(5, 6, 0), Rotation = NumberRange.new(-30, 30), Size = n({ k(0, 2.4 * s), k(0.4, 4 * s), k(1, 1 * s) }), Transparency = fade(0.1, 0.4) })
-		emitter(p, "smoke", { Enabled = true, Rate = 7, Color = ColorSequence.new(hex("5a5350"), hex("8a8482")), LightEmission = 0, LightInfluence = 0.8, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(8, 12), Acceleration = Vector3.new(5, 3, 0), Size = n(3, 10), Transparency = fade(0.72) })
+		emitter(p, "haze", { Enabled = true, Rate = 7, Color = ColorSequence.new(hex("5a5350"), hex("8a8482")), LightEmission = 0, LightInfluence = 0.8, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(8, 12), Acceleration = Vector3.new(5, 3, 0), Size = n(3, 10), Transparency = fade(0.72) })
 	end,
 	steam = function(at, s)
 		local p = spot(at, Vector3.new(10, 1, 10))
-		emitter(p, "smoke", { Enabled = true, Rate = 9, Color = ColorSequence.new(hex("f4f6f8"), hex("d8dde2")), LightEmission = 0.1, LightInfluence = 0.8, Lifetime = NumberRange.new(3, 5), Speed = NumberRange.new(2, 5), SpreadAngle = Vector2.new(70, 70), Drag = 0.6, Size = n(2 * s, 4.4 * s), Transparency = fade(0.66) })
+		emitter(p, "haze", { Enabled = true, Rate = 9, Color = ColorSequence.new(hex("f4f6f8"), hex("d8dde2")), LightEmission = 0.1, LightInfluence = 0.8, Lifetime = NumberRange.new(3, 5), Speed = NumberRange.new(2, 5), SpreadAngle = Vector2.new(70, 70), Drag = 0.6, Size = n(2 * s, 4.4 * s), Transparency = fade(0.66) })
 	end,
 	chimney = function(at, s)
 		local p = spot(at, Vector3.new(1.4, 0.4, 1.4))
-		emitter(p, "smoke", { Enabled = true, Rate = 5, Color = ColorSequence.new(hex("cfd6de"), hex("eef2f6")), LightEmission = 0, LightInfluence = 0.9, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(3, 5), SpreadAngle = Vector2.new(8, 8), Acceleration = Vector3.new(1.4, 0.4, 0.6), Size = n(1.4 * s, 6 * s), Transparency = fade(0.62) })
+		emitter(p, "haze", { Enabled = true, Rate = 5, Color = ColorSequence.new(hex("cfd6de"), hex("eef2f6")), LightEmission = 0, LightInfluence = 0.9, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(3, 5), SpreadAngle = Vector2.new(8, 8), Acceleration = Vector3.new(1.4, 0.4, 0.6), Size = n(1.4 * s, 6 * s), Transparency = fade(0.62) })
 	end,
 	campfire = function(at, s)
 		local p = spot(at + Vector3.new(0, 0.6, 0), Vector3.new(1.6, 0.4, 1.6))
@@ -117,7 +117,7 @@ local function weather(kind: string?)
 		local p = spot(Vector3.zero, Vector3.new(170, 6, 170))
 		lift = Vector3.new(0, -2, 0)
 		local dusty = kind == "dust"
-		emitter(p, "smoke", { Enabled = true, Rate = if dusty then 9 else 6, Color = ColorSequence.new(if dusty then hex("dcb888") else hex("dfe6ea")), LightEmission = 0, LightInfluence = 0.9, Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(2, 5), SpreadAngle = Vector2.new(180, 180), Acceleration = if dusty then Vector3.new(1.5, 0.1, 0.4) else Vector3.zero, Size = n(6, 10), Transparency = fade(if dusty then 0.86 else 0.88) })
+		emitter(p, "haze", { Enabled = true, Rate = if dusty then 9 else 6, Color = ColorSequence.new(if dusty then hex("dcb888") else hex("dfe6ea")), LightEmission = 0, LightInfluence = 0.9, Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(2, 5), SpreadAngle = Vector2.new(180, 180), Acceleration = if dusty then Vector3.new(1.5, 0.1, 0.4) else Vector3.zero, Size = n(6, 10), Transparency = fade(if dusty then 0.86 else 0.88) })
 		cloud = p
 	end
 end

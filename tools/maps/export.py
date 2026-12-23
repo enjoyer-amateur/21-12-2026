@@ -1,5 +1,5 @@
 import sys; sys.path.insert(0,'/root/mp')
-import solids as SO, fixer, pickle; import chk, maps2 as MM, props2 as P2, back, pal, os, struct, base64, zstandard, numpy as np, shutil
+import natural, cover, solids as SO, fixer, pickle; import chk, maps2 as MM, props2 as P2, back, pal, os, struct, base64, zstandard, numpy as np, shutil
 from multiprocessing import Pool
 O='/mnt/user-data/outputs/gm/'; os.makedirs(O+'MapData',exist_ok=True); os.makedirs(O+'MapModelData',exist_ok=True)
 f=lambda v:("%.2f"%(v+0.0)).rstrip("0").rstrip(".") if abs(v)>.004 else "0"
@@ -35,11 +35,12 @@ def one(m,back_):
         row.append("{"+",".join(map(f,(6 if SO.isopen(q) else S[q["s"]],q["x"],q["y"]+q["h"]/2,q["z"],q["w"],q["h"],q["d"],q["r"]%360,cs.index(q["c"])+1,k)))+"}")
     L+=["\t\t"+", ".join(row[i:i+5])+"," for i in range(0,len(row),5)]+["\t},","}"]; return "\n".join(L)+"\n",names
 def mesh(n):
-    if n.startswith('Back'): m=back.BACK[BK[n]](); m.far=True; return n,m.done()
+    if n.startswith('Back'): return n,natural.back(BK[n])
+    if n in natural.NEW: return n,natural.NEW[n]
     return n,fixer.more(n,P2.REG[n]().done(**SO.DONE(n)))
 BK={'Back'+k.replace(' ',''):k for k in back.BACK}
 if __name__=='__main__':
-    need=set(); order=[]; MS=[chk.ready(F) for F in MM.MAPS]; SOL=SO.run(MS,False); pickle.dump((MS,SOL),open('sol.pkl','wb')); [SO.walk(m,SOL) for m in MS]
+    need=set(); order=[]; MS=[chk.ready(F) for F in MM.MAPS]; SOL=cover.run(MS,SO.run(MS,False),False); pickle.dump((MS,SOL),open('sol.pkl','wb')); [SO.walk(m,SOL) for m in MS]
     print('-')
     for m in MS:
         b='Back'+m.name.replace(' ',''); t,n=one(m,b if b in BK else None); need|=set(n); order.append(m.name.replace(' ','')); open(O+'MapData/'+order[-1]+'.luau','w').write(t); print(m.name,len(t),len(n))
