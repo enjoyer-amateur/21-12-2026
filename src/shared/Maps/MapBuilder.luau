@@ -194,6 +194,18 @@ function MapBuilder.build(index: number, pieces: { [string]: { MeshPart } }, pla
 		model(origin, p, map, pieces, place)
 		breathe()
 	end
+	if not map.Sea then -- nobody walks or flies out: glass walls round the whole map, from deep under the ground to the sky
+		for _, side in { -1, 1 } do
+			for _, wall in { { map.Wide / 2 + 2, 0, 4, map.Deep + 8 }, { 0, map.Deep / 2 + 2, map.Wide + 8, 4 } } do
+				local border = Instance.new("Part")
+				border.Name = "Border"
+				border.Anchored, border.CanTouch, border.CastShadow, border.Transparency = true, false, false, 1
+				border.Size = Vector3.new(wall[3], 360, wall[4])
+				border.Position = origin + Vector3.new(side * wall[1], 110, side * wall[2])
+				border.Parent = place
+			end
+		end
+	end
 	for _, p in map.Ladders do
 		ladder(origin, p, place)
 	end
@@ -212,11 +224,113 @@ function MapBuilder.build(index: number, pieces: { [string]: { MeshPart } }, pla
 	return place
 end
 
+-- Real ground (Roblox Terrain) from a height map: tools/maps/terra.py. Two letters = height, one = material, one = how often in a row.
+local LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,-./:;<=>?@[]^_`{|}~"
+local GROUND = { M.Air, M.Snow, M.Ice, M.Glacier, M.Sand, M.Sandstone, M.Grass, M.LeafyGrass, M.Ground, M.Mud, M.Rock, M.Slate, M.Asphalt, M.Concrete, M.Pavement, M.Cobblestone, M.Basalt, M.Limestone, M.Salt, M.Brick, M.WoodPlanks }
+local value: { [number]: number } = {}
+for i = 1, #LETTERS do
+	value[string.byte(LETTERS, i)] = i - 1
+end
+local STRIP = 16 -- columns written at once
+function MapBuilder.ground(index: number, on: boolean)
+	local map, origin = MapData[index], MapBuilder.origin(index)
+	local g = map.Ground
+	if not g then
+		return
+	end
+	local terrain = workspace.Terrain
+	local wide, deep = g.Wide, g.Deep
+	if not on then
+		local from = origin + Vector3.new(g.X, -72, g.Z)
+		terrain:FillRegion(Region3.new(from, from + Vector3.new(wide * 4, 160, deep * 4)), 4, M.Air)
+		return
+	end
+	local heights, kinds = table.create(wide * deep, 0), table.create(wide * deep, 1)
+	local at, letters, n = 1, buffer.fromstring(g.Data), #LETTERS
+	for i = 0, #g.Data - 4, 4 do
+		local a, b = value[buffer.readu8(letters, i)], value[buffer.readu8(letters, i + 1)]
+		local kind, count = value[buffer.readu8(letters, i + 2)] + 1, value[buffer.readu8(letters, i + 3)] + 1
+		local h = if a == n - 1 then -1000 else (a * n + b) / 50 - 60
+		for _ = 1, count do
+			heights[at], kinds[at] = h, kind
+			at += 1
+		end
+	end
+	-- water inside this ground stands between the ground and its own level
+	local pools = {}
+	for _, w in map.Water do
+		table.insert(pools, { w[1] - w[3] / 2, w[1] + w[3] / 2, w[2] - w[4] / 2, w[2] + w[4] / 2, w[5], w[5] - w[6] })
+	end
+	for from = 1, wide, STRIP do
+		local count = math.min(STRIP, wide - from + 1)
+		local low, high = math.huge, -math.huge
+		for i = from, from + count - 1 do
+			for k = 1, deep do
+				local h = heights[(i - 1) * deep + k]
+				if h > -900 then
+					low, high = math.min(low, h), math.max(high, h)
+				end
+				local x, z = g.X + (i - 0.5) * 4, g.Z + (k - 0.5) * 4
+				for _, w in pools do
+					if x > w[1] and x < w[2] and z > w[3] and z < w[4] then
+						low, high = math.min(low, w[6]), math.max(high, w[5])
+					end
+				end
+			end
+		end
+		if low > high then
+			continue
+		end
+		local bottom = math.floor((low - 14) / 4) * 4
+		local layers = math.ceil((high + 4 - bottom) / 4)
+		local materials, amounts = table.create(count), table.create(count)
+		for i = 1, count do
+			materials[i], amounts[i] = table.create(layers), table.create(layers)
+			for y = 1, layers do
+				materials[i][y], amounts[i][y] = table.create(deep, M.Air), table.create(deep, 0)
+			end
+			local row = (from + i - 2) * deep
+			for k = 1, deep do
+				local h, kind = heights[row + k], GROUND[kinds[row + k]]
+				-- as deep as the lowest neighbour, so there is no hole in a steep slope
+				local lowest = h
+				for _, other in { heights[row + k - 1], heights[row + k + 1], heights[row + k - deep], heights[row + k + deep] } do
+					if other and other > -900 then
+						lowest = math.min(lowest, other)
+					end
+				end
+				local x, z = g.X + (from + i - 1.5) * 4, g.Z + (k - 0.5) * 4
+				local level, floor = -1000, 0
+				for _, w in pools do
+					if x > w[1] and x < w[2] and z > w[3] and z < w[4] then
+						level, floor = w[5], w[6]
+					end
+				end
+				if h > -900 or level > -900 then
+					for y = 1, layers do
+						local y0 = bottom + (y - 1) * 4
+						local fill = if h > -900 and y0 > lowest - 13 then math.clamp((h - 2 - y0) / 4, 0, 1) else 0
+						if fill > 0 then
+							materials[i][y][k], amounts[i][y][k] = kind, fill
+						elseif level > y0 and y0 >= floor - 4 then
+							materials[i][y][k], amounts[i][y][k] = M.Water, math.clamp((level - y0) / 4, 0, 1)
+						end
+					end
+				end
+			end
+		end
+		local corner = origin + Vector3.new(g.X + (from - 1) * 4, bottom, g.Z)
+		terrain:WriteVoxels(Region3.new(corner, corner + Vector3.new(count * 4, layers * 4, deep * 4)), 4, materials, amounts)
+		task.wait()
+	end
+end
+
 function MapBuilder.water(index: number, on: boolean)
 	local origin = MapBuilder.origin(index)
 	for _, w in MapData[index].Water do -- middle x, z, width, depth, top, how deep
 		workspace.Terrain:FillBlock(CFrame.new(origin + Vector3.new(w[1], w[5] - w[6] / 2, w[2])), Vector3.new(w[3], w[6], w[4]), if on then M.Water else M.Air)
 	end
+	MapBuilder.ground(index, on)
 end
 
 -- The name of the place where you stand

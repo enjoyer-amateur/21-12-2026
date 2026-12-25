@@ -10,6 +10,7 @@ local M = Enum.Material
 local SURFACE: { [string]: Enum.Material } = {
 	K = M.Rock, S = M.Snow, D = M.Sand, N = M.Grass, O = M.LeafyGrass, B = M.Brick, T = M.ClayRoofTiles, H = M.RoofShingles,
 	W = M.Wood, C = M.Concrete, A = M.Asphalt, X = M.CorrodedMetal, V = M.Glass,
+	M = M.Metal, F = M.Fabric, L = M.Plaster, Q = M.DiamondPlate, Y = M.Metal, I = M.Ice, E = M.Ground, U = M.Cobblestone,
 }
 -- Painted walls of the halls: by the colour at the end of their name
 local WALLS = { brick = M.Brick, wood = M.WoodPlanks, white = M.Plaster, light = M.Plaster, concrete = M.Concrete, metal = M.Metal } :: { [string]: Enum.Material }
@@ -24,7 +25,7 @@ local function surface(part: MeshPart, name: string, zone: string)
 	end
 	if zone == "V" then
 		part.Reflectance = 0.15
-	elseif zone == "N" and (name == "SnowFir" or name == "DryBush" or name == "Cactus") then
+	elseif zone == "N" and (name == "SnowFir" or name == "DryBush" or name == "Cactus" or string.find(name, "^Soft") ~= nil) then
 		part.Material = M.LeafyGrass
 		part.DoubleSided = true -- branches are thin, you see them from below too
 	end
@@ -35,6 +36,10 @@ end
 local function solid(name: string, zone: string, tile: number): boolean
 	if string.sub(name, 1, 4) == "Back" then
 		return tile > 0 and tile < 900
+	elseif string.sub(name, 1, 4) == "Mesh" then -- version 6: this start of the name means "its own exact shape"
+		return zone ~= "G" and zone ~= "V"
+	elseif string.sub(name, 1, 4) == "Soft" then
+		return false
 	elseif string.find(name, "^House%u") then
 		return zone ~= "V" and zone ~= "R" and zone ~= "G"
 	elseif name == "HillW" or name == "HillR" then

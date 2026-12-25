@@ -25,8 +25,9 @@ RunService.Heartbeat:Connect(function(dt)
 	if not humanoid or humanoid.Health <= 0 or player:GetAttribute("Flying") then -- the bullet flight sets its own speed
 		return
 	end
-	if humanoid.MaxSlopeAngle ~= 60 then
-		humanoid.MaxSlopeAngle = 60 -- all ramps and stairs are flatter, rocks and cliffs are steeper
+	local steep = if player:GetAttribute("Map") then 50 else 60 -- all ramps and stairs are flatter, rocks and cliffs are steeper
+	if humanoid.MaxSlopeAngle ~= steep then
+		humanoid.MaxSlopeAngle = steep
 	end
 	local moving = humanoid.MoveDirection.Magnitude > 0.1
 	if not moving then

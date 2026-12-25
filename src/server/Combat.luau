@@ -118,7 +118,7 @@ end)
 local function walls(g: Match.Game): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { g.place :: Model }
+	params.FilterDescendantsInstances = { g.place :: Model, workspace.Terrain }
 	return params
 end
 -- Every enemy who is still in the round, players and bots

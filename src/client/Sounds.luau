@@ -39,6 +39,7 @@ local LIST: { [string]: Entry } = {
 	win = { ids = { 9116418035 }, volume = 0.7 },
 	win_big = { ids = { 9116420454 }, volume = 0.9 },
 	flight = { ids = { 9119412790 }, volume = 0.4, far = 95 },
+	fire = { ids = { 150367086 }, volume = 0.45, far = 70 }, -- crackles as long as it burns
 }
 local function on(): boolean
 	return player:GetAttribute("Sounds") ~= false

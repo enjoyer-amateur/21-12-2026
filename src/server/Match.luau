@@ -104,7 +104,7 @@ local function put(g: Game, player: Player)
 	local at = start(g, player)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { place }
+	params.FilterDescendantsInstances = { place, workspace.Terrain }
 	local floor = workspace:Raycast(at.Position + Vector3.new(0, 5, 0), Vector3.new(0, -14, 0), params)
 	local y = (if floor then floor.Position.Y else at.Y) + humanoid.HipHeight + root.Size.Y / 2 + 0.05
 	watch(player, humanoid)
@@ -460,15 +460,31 @@ function Match.start(index: number, group: { Player })
 end
 
 Players.PlayerRemoving:Connect(Match.leave)
--- Falling into the sea or off a roof ends your round
+-- Falling into the sea or off a roof ends your round, leaving the map is not possible
+local safe: { [Player]: CFrame } = {}
+Players.PlayerRemoving:Connect(function(player)
+	safe[player] = nil
+end)
 task.spawn(function()
 	while true do
 		task.wait(0.25)
 		for index, g in games do
 			for _, player in g.players do
 				local _, root = body(player)
-				if root and g.phase == "Fight" and not player:GetAttribute("Out") and root.Position.Y < MapBuilder.origin(index).Y + MapBuilder.Data[index].Fall then
-					Match.eliminate(player, nil)
+				if root and g.phase == "Fight" and not player:GetAttribute("Out") then
+					local map = MapBuilder.Data[index]
+					local at = root.Position - MapBuilder.origin(index)
+					if at.Y < map.Fall then
+						Match.eliminate(player, nil)
+					elseif not map.Sea and (math.abs(at.X) > map.Wide / 2 + 6 or math.abs(at.Z) > map.Deep / 2 + 6) then -- outside of the map, however he did it: back to the last good place
+						root.AssemblyLinearVelocity = Vector3.zero
+						;(player.Character :: Model):PivotTo(safe[player] or start(g, player))
+					elseif math.abs(at.X) < map.Wide / 2 - 4 and math.abs(at.Z) < map.Deep / 2 - 4 then
+						local humanoid = (player.Character :: Model):FindFirstChildOfClass("Humanoid")
+						if humanoid and humanoid.FloorMaterial ~= Enum.Material.Air then
+							safe[player] = root.CFrame
+						end
+					end
 				end
 			end
 		end
