@@ -23,6 +23,9 @@ local function surface(part: MeshPart, name: string, zone: string)
 	elseif SURFACE[zone] then
 		part.Material = SURFACE[zone]
 	end
+	if zone ~= "V" and string.sub(name, 1, 4) ~= "Back" and string.sub(name, 1, 4) ~= "Mesh" then
+		part.DoubleSided = true -- thin plates, frames and roofs: nobody looks through them from behind
+	end
 	if zone == "V" then
 		part.Reflectance = 0.15
 	elseif zone == "N" and (name == "SnowFir" or name == "DryBush" or name == "Cactus" or string.find(name, "^Soft") ~= nil) then

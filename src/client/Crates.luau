@@ -277,7 +277,7 @@ local function close()
 	if from then -- opened from the shop or the collection: back to it
 		local window = from
 		from = nil
-		task.delay(0.1, Windows.open, window, if window == "Shop" then "crates" else "Crates")
+		task.delay(0.1, Windows.open, window, if window == "Collection" then "Crates" else nil)
 	end
 end
 

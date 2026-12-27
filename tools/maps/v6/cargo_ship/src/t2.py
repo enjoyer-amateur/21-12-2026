@@ -1,0 +1,2 @@
+import sys; sys.path.insert(0,'/root/v6/frost_valley/src'); from pv import *; import pickle; D=pickle.load(open('/root/v6/cargo_ship/models.pkl','rb')); O='/root/v6/cargo_ship/out/'; import os; os.makedirs(O,exist_ok=True)
+def sh(name,L,eye,to,fov=55,**k): k.setdefault('floor','#5f8276'); k.setdefault('light',(.5,.8,.5)); k.setdefault('sky','#4f8fd0'); show([tri(D[n],at,r,L=2.0) for n,at,r in L],O+name+'.png',eye,to,fov,**k)

@@ -1,5 +1,5 @@
 """Nature round and on the maps: which finished models (Blender, tools/maps/nature) replace the old ones, houses along the street, trees on the hills, small things on the ground."""
-import pickle, math, numpy as np
+import os, pickle, math, numpy as np
 from props import mod, tree, hull
 import props as P1, props2 as P2
 NEW=pickle.load(open('/root/nat/things.pkl','rb')); BACKS={}; BK={'Rocket Base':'BackRocketBase','Hydro Dam':'BackHydroDam','Airport':'BackAirport','Rail Yard':'BackRailYard','Frost Valley':'BackFrostValley'}
@@ -7,7 +7,8 @@ for n in('SnowBush','DryBush'): NEW['Hide'+n]=NEW[n]
 for n in NEW:
     if n not in P2.REG: P2.REG[n]=lambda:P2.M().box(0,0,0,1,1,1)
 def _b(name):
-    if name not in BACKS: BACKS[name]=pickle.load(open(f'/root/nat/{BK[name]}.pkl','rb'))
+    if name not in BACKS:
+        import v6; f=f'{v6.ROOT}/{v6.KEY[name]}/Back.pkl'; BACKS[name]=pickle.load(open(f if os.path.exists(f) else f'/root/nat/{BK[name]}.pkl','rb'))
     return BACKS[name]
 def back(name):
     """cut into tiles of 160 studs. Near ones (number under 900) are solid in the game, a tile is small enough for an exact collision shape"""
@@ -41,9 +42,13 @@ def busy(m):
         if p['s'] in('box','cyl','hcyl','ramp','ball'): L.append((p['x'],p['z'],p['w']/2,p['d']/2,math.radians(p['r']),p['y'],p['y']+p['h']))
         elif p['s']=='mod': L.append((p['x'],p['z'],4,4,0,p['y'],p['y']+4))
     return np.array(L,float)
+GR=[None]
 def ground(L,x,z,room):
     """height of the ground here, None if something stands on it or the edge is near"""
     dx,dz=x-L[:,0],z-L[:,1]; c,s=np.cos(L[:,4]),np.sin(L[:,4]); u,v=dx*c-dz*s,dx*s+dz*c; near=(np.abs(u)<L[:,2]+room)&(np.abs(v)<L[:,3]+room); on=(np.abs(u)<L[:,2]-room)&(np.abs(v)<L[:,3]-room); t=L[near]; g=L[on]
+    if GR[0] is not None:
+        y=float(GR[0].at(x,z))
+        if y==y and (not len(g) or g[:,6].max()<=y+.3): return None if len(t) and ((t[:,6]>y+.3)&(t[:,5]<y+3)).any() or abs(GR[0].at(x+3,z)-GR[0].at(x-3,z))+abs(GR[0].at(x,z+3)-GR[0].at(x,z-3))>4 else y-.05
     if not len(g): return None
     top=g[:,6].max(); return top if t[:,6].max()<=top+.05 else None
 COL=['#e9ddc2','#d9c3a0','#c9d2cf','#e2d2bd','#cfd8df','#d8b79a','#eee8da','#b9c4b0']
@@ -61,7 +66,7 @@ def houses(m,r):
     side(37,1,['HouseCottage','HouseVilla','HouseRow','HouseVilla'],(7,16),.12); side(88,-1,['HouseRow','HouseVilla','HouseCottage','HouseFlats'],(8,18),.15); side(138,1,['HouseFlats','HouseRow','HouseWorks'],(24,60),.35)
     o.append(mod('HouseChurch',150,-D/2-150,0,height(m.name,150,-D/2-150)+.6)); return o
 def more(m):
-    r=np.random.default_rng(len(m.name)*7+3); o=[]; n=m.name; L=busy(m); W,D=m.size
+    r=np.random.default_rng(len(m.name)*7+3); o=[]; n=m.name; L=busy(m); W,D=m.size; GR[0]=getattr(m,'G',None)
     def scatter(count,make,room,q=None,keep=None):
         k=0
         for _ in range(count*14):

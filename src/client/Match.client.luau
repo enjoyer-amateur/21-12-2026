@@ -11,6 +11,7 @@ local Art = require(UI:WaitForChild("Art"))
 local FX = require(UI:WaitForChild("FX"))
 local Controls = require(script.Parent:WaitForChild("UI"):WaitForChild("Controls"))
 local Kit = require(UI:WaitForChild("Kit"))
+local Radar = require(UI:WaitForChild("Radar"))
 local State = require(UI:WaitForChild("State"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Windows = require(UI:WaitForChild("Windows"))
@@ -144,29 +145,34 @@ player:GetAttributeChangedSignal("Loading"):Connect(showCover)
 player:GetAttributeChangedSignal("Map"):Connect(arrived)
 
 -- 2. Plan of the map: open while planning, later with M ---------------------------------------------
-local PW, PH = 736, 414
+local PW, PH = 860, 510 -- the most it can take
 local plan = Kit.area(gui, "MapPlan", Vector2.new(0.5, 0.5), Vector2.new(0, 16), Vector2.new(PW + 24, PH + 98))
 plan.Visible = false
-local planBack = Kit.panel(plan, UDim2.fromScale(1, 1), UDim2.new(), 16, Theme.Slate, "weld")
-local planTitle = Kit.text(planBack, "", 22, { Size = UDim2.new(1, -40, 0, 40), Position = UDim2.fromOffset(22, 8), TextXAlignment = Enum.TextXAlignment.Left })
-local planClock = Kit.text(planBack, "", 22, { Size = UDim2.new(1, -44, 0, 40), Position = UDim2.fromOffset(22, 8), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Theme.Yellow })
-local picture = make("ImageLabel", { Name = "Plan", Size = UDim2.fromOffset(PW, PH), Position = UDim2.fromOffset(12, 50), BackgroundColor3 = hex("1b2036"), ZIndex = 3, ClipsDescendants = true }, planBack) :: ImageLabel
-Kit.corner(picture, 10)
-Kit.stroke(picture, 4)
+local planBack = Kit.panel(plan, UDim2.fromScale(1, 1), UDim2.new(), 20, Theme.Slate, "weld")
+Kit.icon(planBack, "map", 44, UDim2.fromOffset(34, 28), nil, 7)
+local planTitle = Kit.text(planBack, "", 20, { Size = UDim2.new(1, -80, 0, 40), Position = UDim2.fromOffset(62, 8), TextXAlignment = Enum.TextXAlignment.Left })
+local planClock = Kit.text(planBack, "", 20, { Size = UDim2.new(1, -44, 0, 40), Position = UDim2.fromOffset(22, 8), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Theme.Yellow })
+local picture = make("Frame", { Name = "Plan", Size = UDim2.fromOffset(PW, PH), Position = UDim2.fromOffset(12, 50), BackgroundColor3 = hex("232838"), ZIndex = 3, ClipsDescendants = true }, planBack) :: Frame
+local planRim = make("Frame", { Size = UDim2.new(1, -30, 1, -104), Position = UDim2.fromOffset(15, 53), BackgroundTransparency = 1, ZIndex = 20 }, planBack)
+Kit.corner(planRim, 12)
+Kit.stroke(planRim, 7, Theme.Slate)
+local planLine = make("Frame", { Size = UDim2.new(1, -30, 1, -104), Position = UDim2.fromOffset(15, 53), BackgroundTransparency = 1, ZIndex = 21 }, planBack)
+Kit.corner(planLine, 12)
+Kit.stroke(planLine, 2.5, hex("0d0f18"))
 local ringMark = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 22, 1, -24), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1, ZIndex = 4 }, planBack)
 Kit.corner(ringMark, 10)
 Kit.stroke(ringMark, 2.5, WHITE)
-Kit.text(planBack, "GOOD PLACE FOR SMOKE", 11, { Size = UDim2.fromOffset(300, 24), Position = UDim2.new(0, 52, 1, -36), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.Mute })
+Kit.icon(planBack, "smoke", 30, UDim2.new(0, 60, 1, -24), nil, 7)
+Kit.text(planBack, "SMOKE", 11, { Size = UDim2.fromOffset(90, 24), Position = UDim2.new(0, 78, 1, -36), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.Mute })
 if not Controls.Touch then
 	Controls.key(planBack, "M", UDim2.new(1, -112, 1, -24), Vector2.new(1, 0.5), 6)
 end
 Kit.text(planBack, "CLOSE", 11, { Size = UDim2.fromOffset(90, 24), Position = UDim2.new(1, -104, 1, -36), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.Mute })
-local labels = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4 }, picture) :: Frame
-local dots = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 8 }, picture) :: Frame
+local labels = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 8 }, picture) :: Frame
+local layer: Radar.Layer? = nil
 local planOpen = false
 local function onPlan(map: any, x: number, z: number): UDim2
-	local studs = math.max(map.Wide / 480, map.Deep / 270) * 1.03 -- one pixel of the picture (tools/maps/pics.py)
-	return UDim2.fromScale(0.5 + x / studs / 480, 0.5 + z / studs / 270)
+	return UDim2.fromScale(0.5 + x / map.Wide, 0.5 + z / map.Deep)
 end
 local function drawPlan()
 	local index = player:GetAttribute("Map") :: number?
@@ -175,7 +181,16 @@ local function drawPlan()
 		return
 	end
 	planTitle.Text = string.upper(map.Name)
-	Art.map(picture, map.Name .. " Plan")
+	local s = math.min(PW / map.Wide, PH / map.Deep)
+	local size = Vector2.new(math.floor(map.Wide * s), math.floor(map.Deep * s))
+	plan.Size = UDim2.fromOffset(size.X + 24, size.Y + 98)
+	picture.Size = UDim2.fromOffset(size.X, size.Y)
+	if not layer or layer.index ~= index then
+		if layer then
+			layer.frame:Destroy()
+		end
+		layer = Radar.layer(picture, index :: number, s, 26, 3)
+	end
 	labels:ClearAllChildren()
 	for _, s in map.Smokes do
 		local ring = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = onPlan(map, s[1], s[3]), Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, ZIndex = 4 }, labels)
@@ -210,48 +225,7 @@ local function setPlan(on: boolean)
 		plan.Visible = false
 	end
 end
-local marks: { [Player]: Frame } = {}
-local function moveMarks()
-	local index = player:GetAttribute("Map") :: number?
-	local map = index and MapBuilder.Data[index]
-	if not index or not map then
-		return
-	end
-	local origin = MapBuilder.origin(index)
-	local seen: { [Player]: boolean } = {}
-	for _, p in mates() do
-		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local friend = p == player or not player:GetAttribute("FreeForAll") and p:GetAttribute("Side") == player:GetAttribute("Side")
-		if root and friend and not p:GetAttribute("Out") then
-			seen[p] = true
-			local mark = marks[p]
-			if not mark then
-				mark = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = if p == player then UDim2.fromOffset(20, 20) else UDim2.fromOffset(15, 15), BackgroundColor3 = if p == player then Theme.Yellow else GREEN, ZIndex = 9 }, dots) :: Frame
-				Kit.corner(mark, 10)
-				Kit.stroke(mark, 3)
-				local nose = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromOffset(5, 11), BackgroundColor3 = mark.BackgroundColor3, ZIndex = 9 }, mark)
-				Kit.stroke(nose, 2)
-				marks[p] = mark
-			end
-			local at = root.Position - origin
-			mark.Position = onPlan(map, at.X, at.Z)
-			local look = if p == player then workspace.CurrentCamera.CFrame.LookVector else root.CFrame.LookVector
-			mark.Rotation = math.deg(math.atan2(look.X, -look.Z))
-		end
-	end
-	for p, mark in marks do
-		if not seen[p] then
-			mark:Destroy()
-			marks[p] = nil
-		end
-	end
-end
-
--- 3. Where you are, and the big countdown --------------------------------------------------------------
-local where = Kit.area(gui, "MatchArea", Vector2.new(0, 1), Vector2.new(30, -30), Vector2.new(330, 50))
-where.Visible = false
-local whereBack = Kit.panel(where, UDim2.fromOffset(300, 44), UDim2.fromOffset(0, 6), 12, Theme.Slate, "weld")
-local whereText = Kit.text(whereBack, "", 14, {})
+-- 3. The big words in the middle --------------------------------------------------------------
 local big = Kit.area(gui, "BigCount", Vector2.new(0.5, 0), Vector2.new(0, 104), Vector2.new(700, 120))
 local bigText = Kit.title(big, "", 40, WHITE, Theme.Yellow, { Size = UDim2.new(1, 0, 0, 60) })
 local bigUnder = Kit.text(big, "", 16, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 64) })
@@ -279,9 +253,9 @@ local function rowPlaces()
 		FX.tween(row, 0.2, { Position = UDim2.new(1, 0, 0, (i - 1) * 42) })
 	end
 end
-local function entry(killer: string?, killerSide: string?, victim: string, victimSide: string?, mine: boolean, me: boolean)
+local function entry(killer: string?, killerSide: string?, victim: string, victimSide: string?, mine: boolean, me: boolean, why: string?)
 	local ffa = player:GetAttribute("FreeForAll")
-	local first, last = if killer then string.upper(killer) else "FELL", string.upper(victim)
+	local first, last = if killer then string.upper(killer) elseif why == "zone" then "ZONE" else "FELL", string.upper(victim)
 	local w1, w2 = #first * 13 * Theme.CharWidth + 8, #last * 13 * Theme.CharWidth + 8
 	local row = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 460, 0, #rows * 42), Size = UDim2.fromOffset(w1 + w2 + 74, 36), BackgroundColor3 = if mine then hex("1d5b2b") elseif me then hex("6b1626") else Theme.Slate, BackgroundTransparency = 0.12, ZIndex = 5 }, feedArea) :: Frame
 	Kit.corner(row, 9)
@@ -307,13 +281,13 @@ local function entry(killer: string?, killerSide: string?, victim: string, victi
 	end)
 end
 local lastKiller: string? = nil;
-(matches:WaitForChild("Feed") :: RemoteEvent).OnClientEvent:Connect(function(killer: string?, killerSide: string?, victim: string, victimSide: string?, mine: boolean, me: boolean)
-	entry(killer, killerSide, victim, victimSide, mine, me)
+(matches:WaitForChild("Feed") :: RemoteEvent).OnClientEvent:Connect(function(killer: string?, killerSide: string?, victim: string, victimSide: string?, mine: boolean, me: boolean, why: string?)
+	entry(killer, killerSide, victim, victimSide, mine, me, why)
 	if mine then
 		announce("YOU GOT " .. string.upper(victim), (player:GetAttribute("Kills") or 1) .. " IN THIS MATCH", GREEN, 2)
 	elseif me then
 		lastKiller = killer
-		announce("YOU ARE OUT", if killer then "BY " .. string.upper(killer) else "WATCH YOUR STEP", RED, 2.6)
+		announce("YOU ARE OUT", if killer then "BY " .. string.upper(killer) elseif why == "zone" then "THE ZONE GOT YOU" else "WATCH YOUR STEP", RED, 2.6)
 	end
 end)
 
@@ -450,6 +424,7 @@ end
 -- 7. The course of the match ------------------------------------------------------------------------------------
 local listening: Configuration? = nil
 local shownPhase = ""
+local zoneSaid = 0
 local function armed(value: string?)
 	if player:GetAttribute("Armed") ~= value then
 		player:SetAttribute("Armed", value)
@@ -497,7 +472,10 @@ RunService.Heartbeat:Connect(function()
 	end
 	if not g or not map then
 		armed(nil)
-		where.Visible = false
+		if layer and not planOpen then
+			layer.frame:Destroy()
+			layer = nil
+		end
 		if result.Visible or planOpen then
 			result.Visible = false
 			setPlan(false)
@@ -518,19 +496,17 @@ RunService.Heartbeat:Connect(function()
 	end
 	local out = player:GetAttribute("Out")
 	armed(if out or name == "Load" or name == "End" then nil elseif name == "Fight" then "fire" else "hold")
+	local begin = g:GetAttribute("ZoneBegin")
+	if name == "Fight" and begin and begin ~= zoneSaid and workspace:GetServerTimeNow() >= begin then
+		zoneSaid = begin
+		announce("THE ZONE CLOSES", "GET INTO THE WHITE CIRCLE", hex("d9a6ff"), 2.6)
+	end
 	local left = math.max(0, (g:GetAttribute("Ends") or 0) - workspace:GetServerTimeNow())
 	if planOpen then
-		moveMarks()
-		planClock.Text = if name == "Plan" then "STARTS IN " .. math.ceil(left) else ""
-	end
-	where.Visible = not out and not player:GetAttribute("Flying") and (name == "Fight" or name == "Plan" or name == "RoundEnd")
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root and where.Visible then
-		local text = string.upper(MapBuilder.area(map :: number, root.Position))
-		if whereText.Text ~= text then
-			whereText.Text = text
-			FX.bump(whereBack)
+		if layer then
+			layer.step()
 		end
+		planClock.Text = if name == "Plan" then "STARTS IN " .. math.ceil(left) else ""
 	end
 end)
 Shot.plan = function()

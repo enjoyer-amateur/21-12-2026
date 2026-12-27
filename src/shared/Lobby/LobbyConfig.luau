@@ -130,8 +130,8 @@ end
 
 -- Things you walk up to. where, thing, action, window, tab
 Config.Spots = {
-	{ Config.on("Bank", 25, 3.6, 7), "Coins", "Get coins", "Shop", "coins" },
-	{ Config.on("Bank", 15.6, 3.6, 8), "Gems", "Get gems", "Shop", "coins" },
+	{ Config.on("Bank", 25, 3.6, 7), "Coins", "Get coins", "Coins", "" },
+	{ Config.on("Bank", 15.6, 3.6, 8), "Gems", "Get gems", "Gems", "" },
 	{ inside("Daily", 9, 2.4, -2), "Daily gift", "Open", "Daily", "" },
 	{ Config.on("Ranks", 0, 3.6, 4), "Hall of fame", "See ranks", "Ranks", "" },
 	{ inside("Studio", 0, 2.4, -1), "Your collection", "Look inside", "Collection", "Players" },

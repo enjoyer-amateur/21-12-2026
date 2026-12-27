@@ -43,17 +43,17 @@ end
 
 -- Money sits top right, the menu is in the middle of the left edge (-29 = half of Roblox's top bar), PLAY at the bottom, settings is a gear in the corner.
 local money = area(lobby, "LobbyMoney", Vector2.new(1, 0), Vector2.new(-26, -12), Vector2.new(456, 52))
-local function pill(iconName: string, x: number, value: number): (GuiObject, TextLabel)
+local function pill(iconName: string, x: number, value: number, id: string): (GuiObject, TextLabel)
 	local frame = Kit.panel(money, UDim2.fromOffset(206, 52), UDim2.fromOffset(x, 0), 12, Theme.Slate, "weld")
 	local icon = Kit.icon(frame, iconName, 60, UDim2.new(0, 8, 0.5, 0), nil, 7)
 	local label = Kit.text(frame, Windows.commas(value), 16, { Size = UDim2.new(1, -92, 1, 0), Position = UDim2.fromOffset(42, 0) })
 	Kit.button(frame, { size = Vector2.new(38, 40), position = UDim2.new(1, -7, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "green", text = "+", textSize = 20, onClick = function()
-		Windows.open("Shop", "coins")
+		Windows.open(id)
 	end })
 	return icon, label
 end
-local coinPill, coinText = pill("coin", 10, State.Coins)
-local gemPill, gemText = pill("gem", 250, State.Gems)
+local coinPill, coinText = pill("coin", 10, State.Coins, "Coins")
+local gemPill, gemText = pill("gem", 250, State.Gems, "Gems")
 
 local function open(id: string): () -> ()
 	return function()
@@ -71,6 +71,10 @@ local gift = brick(1, 1, "GIFT", "gift", "ffc56b", "e8590c", "Daily")
 Kit.menuButton(menu, "RANKS", "trophy", hex("6fd2ff"), hex("1d5fe0"), UDim2.fromOffset(0, 256), open("Ranks"), 236)
 -- On phones the jump button is in that corner, so the gear goes above it
 local touch = Controls.Touch
+-- Right edge: only pictures with their name below, no bricks
+local side = area(lobby, "LobbySide", Vector2.new(1, 0.5), Vector2.new(-22, if touch then -95 else -29), Vector2.new(120, 272))
+Kit.pictureButton(side, "AURAS", "aura", 104, UDim2.fromOffset(8, 0), open("Auras"))
+Kit.pictureButton(side, "CRATES", "crate3", 104, UDim2.fromOffset(8, 142), open("Crates"))
 local gear = area(lobby, "LobbySettings", Vector2.new(1, 1), Vector2.new(-26, if touch then -190 else -30), Vector2.new(76, 76))
 Kit.iconButton(gear, "SETTINGS", "settings", 76, open("Settings"))
 local questBadge = Kit.badge(quests, "1")

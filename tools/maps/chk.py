@@ -9,7 +9,16 @@ SIGNS={'Oil Rig':[S('CREW QUARTERS',-72,10.6,56.3,180,20,2.2,'#ffffff','#1d3d66'
 'Cargo Ship':[S('BULLET STAR',180,-5,52.3,8,34,5,'#ffffff',''),S('BULLET STAR',180,-5,-52.3,172,34,5,'#ffffff',''),S('CREW HOUSE',-153.7,11,0,90,14,1.4,'#ffffff','#1d3d66')],
 'Frost Valley':[S('MINE No. 7',69.6,15.7,79,270,9,2,'#4a2f1a',''),S('MINE No. 7',170.4,15.7,79,90,9,2,'#4a2f1a','')]}
 def ready(F):
-    import props; props.THEME[0]='grey'; m=F(); P2.MAP[0]=m.name; m.P+=SIGNS.get(m.name,[]); m.add(natural.more(m)); Q=P2.finish(m.P); m.X=[q for q in Q if q['s'] in('mod','light','tree','sign','fx','ladder')]; m.P=[q for q in Q if q['s'] not in('mod','light','tree','sign','fx','ladder')]; m.L=[q for q in m.X if q['s']=='ladder']; return m
+    import props, v6; props.THEME[0]='grey'; m=F(); P2.MAP[0]=m.name; m.P+=SIGNS.get(m.name,[]); m.G=None; E=[e for e in(v6.load('shared'),v6.load(v6.KEY[m.name])) if e]
+    for e in E: getattr(e,'edit',lambda m:0)(m)
+    for e in E:
+        if hasattr(e,'ground'): m.G=e.ground(m)
+    if all(getattr(e,'nature',True) for e in E): m.add(natural.more(m))
+    for e in E: getattr(e,'late',lambda m:0)(m)
+    if m.G is not None:
+        for h in m.hides: h['y']=v6.stand(m,h['x'],h['z'],h['y'])
+        m.smokes=[(x,z,v6.stand(m,x,z,y)) for x,z,y in m.smokes]; m.blue,m.red=[(p[0],p[1],v6.stand(m,*p)) for p in(m.blue,m.red)]
+    Q=P2.finish(m.P); m.X=[q for q in Q if q['s'] in('mod','light','tree','sign','fx','ladder')]; m.P=[q for q in Q if q['s'] not in('mod','light','tree','sign','fx','ladder')]; m.L=[q for q in m.X if q['s']=='ladder']; import clear; clear.run(m); return m
 if __name__=='__main__':
     for F in MM.MAPS:
         if len(sys.argv)>1 and F.__name__ not in sys.argv[1:]: continue

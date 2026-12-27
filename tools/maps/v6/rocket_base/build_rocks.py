@@ -1,0 +1,3 @@
+from lib import *
+MAKE={'MeshCragA':lambda:crag(30,15,13,3,1300,box=6,strata=1.7,crack=1.1,cuts=9),'MeshCragB':lambda:crag(22,19,12,8,1100,box=6,step=2.1,strata=1.7,crack=1.2,cuts=9),'MeshCragC':lambda:crag(40,9,15,14,1300,box=7,step=1.5,flat=.86,strata=1.8,crack=1.2),'MeshBoulder':lambda:crag(12.5,8.6,10,21,620,box=4.5,step=1.7,strata=1.5,crack=1.1,cuts=7),'MeshBoulderB':lambda:crag(9,5.6,7.4,29,520,box=4,step=1.2,strata=.75,crack=.9,cuts=7),'MeshSpire':lambda:crag(11,26,10,33,900,box=5,step=2.4,cuts=12,strata=1.6,crack=1.2)}
+if __name__=='__main__': save('/root/v6/rocket_base',MAKE,sys.argv[1:])

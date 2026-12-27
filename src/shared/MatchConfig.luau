@@ -6,7 +6,11 @@ return {
 	SoloRounds = 2, -- alone against the training bots
 	SwapAfter = 3, -- the teams change sides after round 3
 	PlanTime = if Test.On then 6 else 9, -- look at the map, nobody can walk or shoot
-	RoundTime = 100,
+	RoundTime = 180, -- 3:00 on the clock
+	ZoneWait = 30, -- the zone starts to close at 2:30
+	ZoneStop = 160, -- and stands still at 0:20
+	ZoneSize = 26, -- radius at the end, in studs
+	ZoneOut = 8, -- seconds you survive outside
 	RoundEndTime = 4,
 	ResultTime = 11,
 	Bots = 5,

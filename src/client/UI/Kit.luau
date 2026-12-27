@@ -253,6 +253,17 @@ function Kit.iconButton(parent: Instance, name: string, iconName: string, size: 
 	return button
 end
 
+-- Only a picture with its name below, nothing behind it
+function Kit.pictureButton(parent: Instance, name: string, iconName: string, size: number, position: UDim2, onClick: () -> ()): TextButton
+	local holder = make("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size + 26), Position = position, ZIndex = 3 }, parent)
+	local button = make("TextButton", { Name = "Button", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, holder)
+	local icon = Kit.icon(button, iconName, size, UDim2.new(0.5, 0, 0, size / 2))
+	Kit.text(button, name, 18, { Size = UDim2.new(1, 30, 0, 26), Position = UDim2.new(0, -15, 1, -30), ZIndex = 7 })
+	press(button, icon)
+	button.Activated:Connect(onClick)
+	return button
+end
+
 -- Menu brick: rainbow rim that turns, soft glow, slow sun rays inside. A wide one has its name next to the picture.
 function Kit.menuButton(parent: Instance, name: string, iconName: string, a: Color3, b: Color3, position: UDim2, onClick: () -> (), wide: number?): TextButton
 	local holder = make("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromOffset(wide or 108, if wide then 92 else 108), Position = position, ZIndex = 3 }, parent)

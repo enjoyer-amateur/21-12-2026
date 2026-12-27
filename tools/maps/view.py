@@ -11,6 +11,7 @@ def scene(m):
             o=t.done()['R']; L.append(place((o[0][o[2]],o[1][o[2]].mean(1),o[3][o[2]].mean(1)),q['x'],q['y'],q['z'],q['r']))
         elif q['s']=='tree':
             if q['k'] in('Fir','Broad','Bush'): h=q['h']/(22 if q['k']!='Fir' else 25); s_=h if q['k']!='Bush' else q['h']/11; L.append(place(geo('PvFir' if q['k']=='Fir' else 'PvBroad','#ffffff',P2.REG),q['x'],q['y']-(0 if q['k']!='Bush' else 9*s_),q['z'],q['r'],(s_,)*3))
+    if getattr(m,'G',None) is not None: L.append(m.G.tris())
     for x,z,w,d,t,dep in getattr(m,'water',[]): L.append(((lambda a:a)(np.array([[[x-w/2,t,z-d/2],[x+w/2,t,z-d/2],[x+w/2,t,z+d/2]],[[x-w/2,t,z-d/2],[x+w/2,t,z+d/2],[x-w/2,t,z+d/2]]],float)),np.array([[0,1.,0]]*2),np.repeat(H('#2f7f9e' if m.name!='Cargo Ship' else '#2470a0')[None],2,0)))
     if m.name in back.BACK:
         o=natural.back(m.name); [L.append((v[0][v[2]],(lambda n:n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-9))(v[1][v[2]].mean(1)),v[3][v[2]].mean(1))) for v in o.values()]

@@ -15,6 +15,9 @@ def run(ms,SOL,verbose=True):
     for n in names:
         if n.startswith('Cabin'): S[n]=S.get(n,[])+cabin(n)
     S['SnowFir']=FIR; S['DryBush']=[cyl(0,4.4,1.7)]; S['SnowBush']=[cyl(0,4.2,2.8)]; S['SnowBank']=[box(0,0,0,17.2,4.2,5)]
+    import v6
+    for n,b in v6.SOLID.items():
+        if n in names: S[n]=list(b)
     A=R.run(ms,S,verbose)
     for n,b in A.items(): S[n]=S.get(n,[])+b
     return S

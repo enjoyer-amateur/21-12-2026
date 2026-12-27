@@ -5,12 +5,13 @@ import numpy as np, math, pickle, collections, props2 as P2, chk, maps2 as MM, c
 from scipy.spatial import cKDTree
 from ml import Ry
 OPEN=('stairs','grate','yellow','snowp')          # ramps under open stairs: a thin slab, not a wedge
-SKIP=('Back','SnowFir','SnowBush','SnowBank','Rock','Track','LiftCable','Fence','HideSnowBush','HideDryBush','House','HillR','Cactus','DryBush','Pebbles','Cliff','Bank')
+SKIP=('Back','SnowFir','SnowBush','SnowBank','Rock','Track','LiftCable','Fence','HideSnowBush','HideDryBush','House','HillR','Cactus','DryBush','Pebbles','Cliff','Bank','Mesh','Soft')
 ROCKS=lambda n:n.startswith('Rock')
 _G={}
-import fixer
+import fixer, natural, v6
 DONE=lambda n:dict(dist=5 if n.startswith('Hall') else 4.2)
 def geo(n):
+    if n not in _G and n in v6.NAMES: m=P2.REG[n](); m.S=[]; m.loaded=False; _G[n]=(m,np.concatenate([a[0][a[2]] for a in natural.NEW[n].values()]))
     if n not in _G: m=P2.REG[n](); o=fixer.more(n,m.done(**DONE(n))); _G[n]=(m,np.concatenate([a[0][a[2]] for a in o.values()]))
     return _G[n]
 def samples(T,step):

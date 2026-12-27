@@ -39,6 +39,8 @@ local LIST: { [string]: Entry } = {
 	win = { ids = { 9116418035 }, volume = 0.7 },
 	win_big = { ids = { 9116420454 }, volume = 0.9 },
 	flight = { ids = { 9119412790 }, volume = 0.4, far = 95 },
+	zone = { ids = { 9119807833 }, volume = 0.35, far = 75 }, -- hum of the zone wall
+	zone_go = { ids = { 9126073001 }, volume = 0.6, speed = 0.8 }, -- the zone starts to close
 	fire = { ids = { 150367086 }, volume = 0.45, far = 70 }, -- crackles as long as it burns
 }
 local function on(): boolean

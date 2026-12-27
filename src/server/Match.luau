@@ -11,6 +11,7 @@ local MapBuilder = require(Shared.Maps.MapBuilder)
 local ModelLib = require(Shared.ModelLib)
 local Nature = require(Shared.Lobby.Nature)
 local Smoke = require(Shared.Maps.SmokeConfig)
+local Zone = require(Shared.Zone)
 local MapModels = require(script.Parent.MapModels)
 
 local Match = {}
@@ -143,7 +144,7 @@ local function count(g: Game)
 	return left
 end
 
-function Match.eliminate(victim: Player | Model, killer: Player?)
+function Match.eliminate(victim: Player | Model, killer: Player?, why: string?)
 	local g: Game?
 	local name, side
 	if victim:IsA("Player") then
@@ -167,7 +168,7 @@ function Match.eliminate(victim: Player | Model, killer: Player?)
 		killer:SetAttribute("Kills", (killer:GetAttribute("Kills") or 0) + 1)
 	end
 	for _, player in g.players do
-		feed:FireClient(player, if killer then killer.DisplayName else nil, if killer then killer:GetAttribute("Side") else nil, name, side, killer == player, victim == player)
+		feed:FireClient(player, if killer then killer.DisplayName else nil, if killer then killer:GetAttribute("Side") else nil, name, side, killer == player, victim == player, why)
 	end
 	count(g)
 end
@@ -228,15 +229,40 @@ local function rest(g: Game, seconds: number)
 	end
 end
 
+-- A random place where the round ends, and a first circle that holds the whole map
+local function zone(g: Game, fight: number, keep: boolean?)
+	local map = MapBuilder.Data[g.index]
+	local places = map.Zones or map.Smokes
+	local last = g.info:GetAttribute("ZonePlace") :: number?
+	local pick = if keep and last then last else rng:NextInteger(1, #places)
+	if not keep and pick == last then -- never the same place twice in a row
+		pick = pick % #places + 1
+	end
+	local size = 0
+	for _, spot in map.Hides do
+		size = math.max(size, math.sqrt(spot[1] ^ 2 + spot[3] ^ 2))
+	end
+	for _, spot in { map.Spawn, map.SpawnRed } do
+		size = math.max(size, math.sqrt(spot.X ^ 2 + spot.Z ^ 2) + 12)
+	end
+	g.info:SetAttribute("ZonePlace", pick)
+	g.info:SetAttribute("ZoneFrom", Vector3.new(0, 0, size + 14))
+	g.info:SetAttribute("ZoneTo", Vector3.new(places[pick][1], places[pick][3], Config.ZoneSize))
+	g.info:SetAttribute("ZoneBegin", fight + Config.ZoneWait)
+	g.info:SetAttribute("ZoneEnd", fight + Config.ZoneStop)
+end
+
 local function round(g: Game, number: number)
 	g.swapped = number > Config.SwapAfter and not g.ffa
 	g.info:SetAttribute("Round", number)
 	g.info:SetAttribute("Winner", nil)
 	bots(g)
+	zone(g, now() + Config.PlanTime)
 	phase(g, "Plan", Config.PlanTime)
 	for _, player in g.players do
 		player:SetAttribute("Out", nil)
 		player:SetAttribute("Jammed", nil)
+		player:SetAttribute("ZoneOut", nil)
 		player:SetAttribute("SkillReady", nil) -- every round starts with a fresh skill
 		player:SetAttribute("Smokes", Smoke.PerRound + (player:GetAttribute("ExtraSmoke") or 0))
 		player:SetAttribute("Round", (player:GetAttribute("Round") or 0) + 1)
@@ -251,6 +277,7 @@ local function round(g: Game, number: number)
 	end
 	count(g)
 	rest(g, Config.PlanTime)
+	zone(g, now(), true) -- the same place again with the exact start
 	phase(g, "Fight", Config.RoundTime)
 	for _, player in g.players do
 		local _, root = body(player)
@@ -317,7 +344,7 @@ local function done(g: Game): boolean
 end
 
 local function clean(player: Player)
-	for _, name in { "Map", "Loading", "Side", "Out", "Place", "FreeForAll", "ExtraSmoke", "Kills", "Falls", "Rounds", "Jammed", "SkillReady" } do
+	for _, name in { "Map", "Loading", "Side", "Out", "Place", "FreeForAll", "ExtraSmoke", "Kills", "Falls", "Rounds", "Jammed", "SkillReady", "ZoneOut" } do
 		player:SetAttribute(name, nil)
 	end
 	local _, root = body(player)
@@ -465,10 +492,57 @@ local safe: { [Player]: CFrame } = {}
 Players.PlayerRemoving:Connect(function(player)
 	safe[player] = nil
 end)
+-- Training: a bot does not walk. When the zone comes too close he moves to another hiding place inside.
+local function follow(g: Game, x: number, z: number, r: number)
+	local origin = MapBuilder.origin(g.index)
+	local to = g.info:GetAttribute("ZoneTo") :: Vector3
+	for _, bot in g.bots do
+		if not bot.Parent then
+			continue
+		end
+		local at = bot:GetPivot().Position - origin
+		if math.sqrt((at.X - x) ^ 2 + (at.Z - z) ^ 2) < r - 8 then
+			continue
+		end
+		local best: { any }?, far = nil, math.huge
+		for _, s in MapBuilder.Data[g.index].Hides do
+			local d = math.sqrt((s[1] - to.X) ^ 2 + (s[3] - to.Y) ^ 2)
+			local free = d < far and math.sqrt((s[1] - x) ^ 2 + (s[3] - z) ^ 2) < r - 14
+			for _, other in g.bots do
+				if free and other.Parent and other ~= bot then
+					free = (other:GetPivot().Position - origin - Vector3.new(s[1], s[2] + 2.8, s[3])).Magnitude > 6
+				end
+			end
+			if free then
+				best, far = s, d
+			end
+		end
+		if best then
+			bot:PivotTo(CFrame.new(origin + Vector3.new(best[1], best[2] + 2.8, best[3])) * CFrame.Angles(0, math.rad(best[4]) + math.pi, 0))
+		else -- no hiding place left in there: open ground
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Include
+			params.FilterDescendantsInstances = { g.place :: Instance, workspace.Terrain }
+			local a, d = rng:NextNumber(0, 2 * math.pi), rng:NextNumber(4, to.Z - 6)
+			local from = origin + Vector3.new(to.X + math.cos(a) * d, 60, to.Y + math.sin(a) * d)
+			local floor = workspace:Raycast(from, Vector3.new(0, -140, 0), params)
+			if floor then
+				bot:PivotTo(CFrame.new(floor.Position + Vector3.new(0, 2.8, 0)) * CFrame.Angles(0, a, 0))
+			end
+		end
+	end
+end
 task.spawn(function()
 	while true do
 		task.wait(0.25)
 		for index, g in games do
+			local x, z, r = nil :: number?, 0, 0
+			if g.phase == "Fight" then
+				x, z, r = Zone.at(g.info, now())
+				if x and g.solo then
+					follow(g, x, z, r)
+				end
+			end
 			for _, player in g.players do
 				local _, root = body(player)
 				if root and g.phase == "Fight" and not player:GetAttribute("Out") then
@@ -476,6 +550,7 @@ task.spawn(function()
 					local at = root.Position - MapBuilder.origin(index)
 					if at.Y < map.Fall then
 						Match.eliminate(player, nil)
+						continue
 					elseif not map.Sea and (math.abs(at.X) > map.Wide / 2 + 6 or math.abs(at.Z) > map.Deep / 2 + 6) then -- outside of the map, however he did it: back to the last good place
 						root.AssemblyLinearVelocity = Vector3.zero
 						;(player.Character :: Model):PivotTo(safe[player] or start(g, player))
@@ -485,6 +560,20 @@ task.spawn(function()
 							safe[player] = root.CFrame
 						end
 					end
+					-- outside of the zone the seconds run
+					local out = player:GetAttribute("ZoneOut") :: number?
+					if x and math.sqrt((at.X - x) ^ 2 + (at.Z - z) ^ 2) > r + 2.5 then
+						if not out then
+							player:SetAttribute("ZoneOut", now() + Config.ZoneOut)
+						elseif now() >= out then
+							player:SetAttribute("ZoneOut", nil)
+							Match.eliminate(player, nil, "zone")
+						end
+					elseif out then
+						player:SetAttribute("ZoneOut", nil)
+					end
+				elseif player:GetAttribute("ZoneOut") then
+					player:SetAttribute("ZoneOut", nil)
 				end
 			end
 		end

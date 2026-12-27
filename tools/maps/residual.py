@@ -4,8 +4,8 @@ import sys; sys.path.insert(0,'/root/mp'); import re, numpy as np, math, pickle,
 from scipy.spatial import cKDTree
 import solids as SO, natural
 from ml import Ry
-SOLIDMESH=('Rock','Cliff','Bank','SnowBank','HillW','HillR','Cactus','House','Pebbles')
-SOFT=('Back','LiftCable','Track','Fence','Hide','Nook','Stair','Landing','Walk','SnowFir','SnowBush','DryBush')
+SOLIDMESH=('Rock','Cliff','Bank','SnowBank','HillW','HillR','Cactus','House','Pebbles','Mesh')
+SOFT=('Back','LiftCable','Track','Fence','Hide','Nook','Stair','Landing','Walk','SnowFir','SnowBush','DryBush','Soft')
 def tris(n):
     if n in natural.NEW: D=natural.NEW[n]; return np.concatenate([v[0][v[2]] for v in D.values()])
     return SO.geo(n)[1]

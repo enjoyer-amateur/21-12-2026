@@ -174,8 +174,8 @@ function Windows.isOpen(): boolean
 end
 
 -- Window frame ------------------------------------------------------------------------
-local function window(id: string, title: string, iconName: string, a: Color3, b: Color3, tabs: { { any } }?): Window
-	local root = make("Frame", { Name = id, Size = UDim2.fromOffset(900, 590), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, center)
+local function window(id: string, title: string, iconName: string, a: Color3, b: Color3, tabs: { { any } }?, height: number?): Window
+	local root = make("Frame", { Name = id, Size = UDim2.fromOffset(900, height or 590), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, center)
 	local halo = Kit.glow(root, WHITE, 34, 0.72, 1)
 	halo.Name = "Halo"
 	FX.rainbow(id, make("UIGradient", {}, halo))
@@ -214,7 +214,7 @@ local function window(id: string, title: string, iconName: string, a: Color3, b:
 		make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14), PaddingRight = UDim.new(0, 16) }, frame)
 		local pane: Pane = { frame = frame, cards = {}, tab = nil, tabFill = nil }
 		if tabs then
-			local width = if #tabs > 6 then #text * 10 + 54 else #text * 11 + 66 -- seven tabs still fit in one row
+			local width = #text * 11 + 66
 			local button = make("TextButton", { Name = "Tab " .. text, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(width, 48), Position = UDim2.fromOffset(x, 94), BackgroundColor3 = Theme.Row, ZIndex = 2 }, panel)
 			Kit.corner(button, 10)
 			Kit.stroke(button, 4)
@@ -345,23 +345,23 @@ local function crateCard(pane: Pane, crate: any, order: number)
 	local card, face = Kit.card(pane.frame, a, b, order)
 	table.insert(pane.cards, card)
 	if crate.tier >= 4 then
-		Kit.gleam(face, 12, "Shop", 4)
+		Kit.gleam(face, 12, "Crates", 4)
 	end
-	local picture = Kit.icon(face, "crate" .. (crate.tier + 1), 142, UDim2.new(0.5, 0, 0, 86))
-	FX.loop("Shop", function(t)
-		picture.Position = UDim2.new(0.5, 0, 0, 86 + math.sin(t * 2 + order) * 4)
+	local picture = Kit.icon(face, "crate" .. (crate.tier + 1), 122, UDim2.new(0.5, 0, 0, 74))
+	FX.loop("Crates", function(t)
+		picture.Position = UDim2.new(0.5, 0, 0, 74 + math.sin(t * 2 + order) * 4)
 	end)
-	Kit.rarity(face, crate.rarity, UDim2.fromOffset(8, 8), Vector2.zero, "Shop")
-	Kit.text(face, crate.name, 15, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 158) })
+	Kit.rarity(face, crate.rarity, UDim2.fromOffset(8, 8), Vector2.zero, "Crates")
+	Kit.text(face, crate.name, 15, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 131) })
 	local plate, count = countBadge(face, UDim2.new(1, -8, 0, 8), 8)
 	local bottom = Vector2.new(0.5, 1)
-	local buy, price = Kit.button(face, { size = Vector2.new(126, 46), position = UDim2.new(0.5, -64, 1, -10), anchor = bottom, color = "green", icon = if crate.gems then "gem" else "coin", text = "00,000", textSize = 13, iconSize = 28, group = "Shop", onClick = function(button)
+	local buy, price = Kit.button(face, { size = Vector2.new(126, 46), position = UDim2.new(0.5, -64, 1, -10), anchor = bottom, color = "green", icon = if crate.gems then "gem" else "coin", text = "00,000", textSize = 13, iconSize = 28, group = "Crates", onClick = function(button)
 		buyCrate(crate, button)
 	end })
-	local openButton, openText = Kit.button(face, { size = Vector2.new(110, 46), position = UDim2.new(0.5, 62, 1, -10), anchor = bottom, color = "gold", text = "OPEN", textSize = 14, group = "Shop", gleam = true, onClick = function(button)
+	local openButton, openText = Kit.button(face, { size = Vector2.new(110, 46), position = UDim2.new(0.5, 62, 1, -10), anchor = bottom, color = "gold", text = "OPEN", textSize = 14, group = "Crates", gleam = true, onClick = function(button)
 		local tools = Windows.CrateTools
 		if tools and (State.crates(crate.id) > 0 or crate.wait and tools.waiting(crate) <= 0) then
-			tools.open(crate.id, "Shop")
+			tools.open(crate.id, "Crates")
 		else
 			FX.shake(button.Parent :: GuiObject)
 		end
@@ -384,7 +384,7 @@ local function crateCard(pane: Pane, crate: any, order: number)
 	State.Changed:Connect(refresh)
 	refresh()
 	local last = 0
-	FX.loop("Shop", function(t)
+	FX.loop("Crates", function(t)
 		if t - last > 0.5 then
 			last = t
 			refresh()
@@ -397,7 +397,7 @@ local function soon()
 end
 
 local function buildShop()
-	local w = window("Shop", "SHOP", "shop", hex("ffe14d"), hex("ff6a00"), { { "featured", "OFFERS", "robux" }, { "crates", "CRATES", "crate5" }, { "rifles", "RIFLES", "target" }, { "bullets", "BULLETS", "rocket" }, { "skins", "SKINS", "player" }, { "auras", "AURAS", "star" }, { "coins", "COINS", "coin" } })
+	local w = window("Shop", "SHOP", "shop", hex("ffe14d"), hex("ff6a00"), { { "featured", "OFFERS", "robux" }, { "rifles", "RIFLES", "target" }, { "bullets", "BULLETS", "rocket" }, { "skins", "SKINS", "player" } })
 	local pane = w.panes.featured
 	for i, offer in State.Offers :: { any } do
 		local c = Skins.Auras[offer.id]
@@ -437,7 +437,7 @@ local function buildShop()
 	for i, pick in { { "Rifles", "dragon" }, { "Bullets", "phoenix" }, { "Players", "shadow" }, { "Auras", "inferno" } } do
 		buyCard(pane, pick[1], find(pick[1], pick[2]), i + 3, "Shop", UDim2.fromOffset(194, 190), UDim2.fromOffset((i - 1) * 209, 400))
 	end
-	for name, kind in { rifles = "Rifles", bullets = "Bullets", skins = "Players", auras = "Auras" } do
+	for name, kind in { rifles = "Rifles", bullets = "Bullets", skins = "Players" } do
 		grid(w.panes[name], Vector2.new(194, 190), 15)
 		for i, item in (Catalog :: any)[kind] do
 			if item.id ~= "none" then
@@ -445,31 +445,48 @@ local function buildShop()
 			end
 		end
 	end
-	grid(w.panes.crates, Vector2.new(264, 246), 15)
-	for i, crate in CrateData.List :: { any } do
-		crateCard(w.panes.crates, crate, i)
+end
+
+-- Own windows, so the shop stays small: AURAS and CRATES (pictures on the right of the screen), COINS and GEMS (the + next to your money)
+local function buildAuras()
+	local w = window("Auras", "AURAS", "aura", hex("d9a6ff"), hex("6a1fd0"))
+	grid(w.panes.main, Vector2.new(194, 190), 15)
+	for i, item in Catalog.Auras :: { any } do
+		if item.id ~= "none" then
+			buyCard(w.panes.main, "Auras", item, i, "Auras")
+		end
 	end
-	grid(w.panes.coins, Vector2.new(194, 190), 15)
-	for row, list in { Catalog.Coins, Catalog.Gems } do
-		for i, offer in list :: { any } do
-			local coins = row == 1
-			local slot, face = Kit.card(w.panes.coins.frame, hex(if coins then "ffe14d" else "7ce0ff"), hex(if coins then "ff8a00" else "1d5fe0"), row * 10 + i)
-			table.insert(w.panes.coins.cards, slot)
-			Kit.icon(face, if coins then "coin" else "gem", 62 + i * 6, UDim2.new(0.5, 0, 0, 56))
-			Kit.text(face, commas(offer.amount), 17, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 107) })
-			Kit.button(face, { size = Vector2.new(150, 42), position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1), color = "green", icon = "robux", text = tostring(offer.robux), textSize = 13, iconSize = 28, group = "Shop", onClick = soon })
-			if offer.tag then
-				local tag = make("Frame", { Name = "Tag", Size = UDim2.fromOffset(#offer.tag * 9 + 16, 22), Position = UDim2.fromOffset(-6, 6), Rotation = -5, BackgroundColor3 = hex("ff2e48"), ZIndex = 8 }, face)
-				Kit.corner(tag, 6)
-				Kit.stroke(tag, 3)
-				Kit.text(tag, offer.tag, 9, { ZIndex = 9 })
-			end
+end
+local function buildCrates()
+	local w = window("Crates", "CRATES", "crate3", hex("7ce0ff"), hex("1d5fe0"))
+	grid(w.panes.main, Vector2.new(264, 211), 13)
+	for i, crate in CrateData.List :: { any } do
+		crateCard(w.panes.main, crate, i)
+	end
+end
+local function buildMoney(id: string, icon: string, list: { any }, a: Color3, b: Color3)
+	local w = window(id, string.upper(id), icon, a, b, nil, 406)
+	grid(w.panes.main, Vector2.new(196, 246), 13)
+	for i, offer in list do
+		local slot, face = Kit.card(w.panes.main.frame, a, b, i)
+		table.insert(w.panes.main.cards, slot)
+		if offer.tag then
+			Kit.gleam(face, 12, id, 4)
+		end
+		Kit.icon(face, icon, 80 + i * 11, UDim2.new(0.5, 0, 0, 80))
+		Kit.text(face, commas(offer.amount), 22, { Size = UDim2.new(1, 0, 0, 28), Position = UDim2.fromOffset(0, 148) })
+		Kit.button(face, { size = Vector2.new(164, 50), position = UDim2.new(0.5, 0, 1, -10), anchor = Vector2.new(0.5, 1), color = "green", icon = "robux", text = tostring(offer.robux), textSize = 17, iconSize = 32, group = id, onClick = soon })
+		if offer.tag then
+			local tag = make("Frame", { Name = "Tag", Size = UDim2.fromOffset(#offer.tag * 9 + 16, 22), Position = UDim2.fromOffset(-6, 6), Rotation = -5, BackgroundColor3 = hex("ff2e48"), ZIndex = 8 }, face)
+			Kit.corner(tag, 6)
+			Kit.stroke(tag, 3)
+			Kit.text(tag, offer.tag, 9, { ZIndex = 9 })
 		end
 	end
 end
 
 local function buildCollection()
-	local w = window("Collection", "COLLECTION", "collection", hex("d68bff"), hex("7c22d6"), { { "Rifles", "RIFLES", "target" }, { "Bullets", "BULLETS", "rocket" }, { "Players", "SKINS", "player" }, { "Auras", "AURAS", "star" }, { "Crates", "CRATES", "crate5" } })
+	local w = window("Collection", "COLLECTION", "collection", hex("d68bff"), hex("7c22d6"), { { "Rifles", "RIFLES", "target" }, { "Bullets", "BULLETS", "rocket" }, { "Players", "SKINS", "player" }, { "Auras", "AURAS", "aura" }, { "Crates", "CRATES", "crate3" } })
 	-- Right side: the chosen item, turning slowly
 	local detail = Kit.panel(w.body, UDim2.new(0, 238, 1, -24), UDim2.new(1, -250, 0, 12), 12, Theme.Slate, "weld")
 	detail.ZIndex = 6
@@ -512,10 +529,17 @@ local function buildCollection()
 	end)
 	action("shop", "GET IT", "gold", "shop", function()
 		if w.shown == "Crates" then
-			Windows.open("Shop", "crates")
+			Windows.open("Crates")
 			return
 		end
-		Windows.open("Shop", if (find(w.shown, selected[w.shown]) or {}).set then "featured" else (({ Rifles = "rifles", Bullets = "bullets", Players = "skins", Auras = "auras" } :: any)[w.shown]))
+		local item = find(w.shown, selected[w.shown])
+		if item and item.set then
+			Windows.open("Shop", "featured")
+		elseif w.shown == "Auras" then
+			Windows.open("Auras")
+		else
+			Windows.open("Shop", (({ Rifles = "rifles", Bullets = "bullets", Players = "skins" } :: any)[w.shown]))
+		end
 	end)
 	local shownItem = ""
 	-- a crate: its picture, how many you have, what is inside
@@ -890,6 +914,10 @@ function Windows.build(screen: ScreenGui, maps: { any })
 	make("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, toasts)
 	buildPlay(maps)
 	buildShop()
+	buildAuras()
+	buildCrates()
+	buildMoney("Coins", "coin", Catalog.Coins, hex("ffe14d"), hex("ff8a00"))
+	buildMoney("Gems", "gem", Catalog.Gems, hex("7ce0ff"), hex("1d5fe0"))
 	buildCollection()
 	buildQuests()
 	buildDaily()

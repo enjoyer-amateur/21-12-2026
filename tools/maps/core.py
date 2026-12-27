@@ -9,6 +9,7 @@ def top(q,x,z):
     if q["s"]=="ramp": _,lz=loc(q,x,z); return q["y"]+q["h"]*np.clip(.5-lz/q["d"],0,1)
     return np.full(np.shape(x),q["y"]+q["h"],float)
 def rad(q): return q["w"]/2 if q["s"] in("cyl","ball") else math.hypot(q["w"],q["d"])/2
+def G_slope(G,X,Z): return np.hypot(np.nan_to_num(G.at(X+2,Z)-G.at(X-2,Z)),np.nan_to_num(G.at(X,Z+2)-G.at(X,Z-2)))/4
 class Nav:
     C=2.0
     def __init__(s,m):
@@ -26,6 +27,15 @@ class Nav:
                 h=top(k,X,Z); ok&=~(foot(k,X,Z,1.1)&(k["y"]<y+5.2)&(h>y+2.3)); ok&=~(foot(k,X,Z)&(h>y+.05)&(h<=y+2.3)&(k["y"]<=y+.1))
                 if not ok.any(): break
             for r,c in np.argwhere(ok): s.nodes.setdefault((r+r0,c+c0),[]).append(float(y[r,c]))
+        G=getattr(m,'G',None) # Terrain ground (terra.py)
+        if G is not None:
+            X,Z=np.meshgrid(s.xs,s.zs); y=G.at(X,Z); ok=~np.isnan(y)&(G_slope(G,X,Z)<1.7); yy=np.nan_to_num(y,nan=-999.)
+            for k in S:
+                if k['c']=='water': continue
+                R=rad(k)+2; c0,c1=max(0,int((k['x']-R-s.x0)//2)),min(s.nx,int((k['x']+R-s.x0)//2)+2); r0,r1=max(0,int((k['z']-R-s.z0)//2)),min(s.nz,int((k['z']+R-s.z0)//2)+2)
+                if c0>=c1 or r0>=r1: continue
+                x_,z_,y_=X[r0:r1,c0:c1],Z[r0:r1,c0:c1],yy[r0:r1,c0:c1]; h=top(k,x_,z_); ok[r0:r1,c0:c1]&=~(foot(k,x_,z_,1.1)&(k['y']<y_+5.2)&(h>y_+2.3)); ok[r0:r1,c0:c1]&=~(foot(k,x_,z_)&(h>y_+.05)&(h<=y_+2.3)&(k['y']<=y_+.1))
+            for r,c in np.argwhere(ok): s.nodes.setdefault((r,c),[]).append(float(yy[r,c]))
         for k,v in s.nodes.items(): v=sorted(set(round(a,2) for a in v)); s.nodes[k]=[a for i,a in enumerate(v) if i==0 or a-v[i-1]>.3]
         q=[]
         for p in m.P:
@@ -34,6 +44,13 @@ class Nav:
                 for i in range(6): t=(i+.5)/6; a=math.radians(p["r"]); lz=p["d"]*(.5-t); q.append(dict(p,s="box",x=p["x"]+lz*math.sin(a),z=p["z"]+lz*math.cos(a),d=p["d"]/6,h=max(p["h"]*(t-.08),.05)))
             else: q.append(p)
         f=lambda k:np.array([float(p[k]) for p in q]); s.a=dict(x=f("x"),y=f("y"),z=f("z"),w=f("w")/2,d=f("d")/2,h=f("h"),c=np.cos(np.radians(f("r"))),s=np.sin(np.radians(f("r")))); s.soft=np.array([bool(p.get("soft")) for p in q])
+        if G is not None: # for lines of sight: columns of 8 studs
+            for i in range(0,G.nx-1,2):
+                for k in range(0,G.nz-1,2):
+                    h=np.nanmin(G.h[i:i+2,k:k+2]) if not np.isnan(G.h[i:i+2,k:k+2]).all() else None
+                    if h is not None: q.append(dict(s='box',x=G.x0+i*4+4,z=G.z0+k*4+4,y=h-14,w=8,h=14,d=8,r=0,c='ground'))
+            for k_ in('x','y','z'): s.a[k_]=f(k_)
+            s.a.update(w=f("w")/2,d=f("d")/2,h=f("h"),c=np.cos(np.radians(f("r"))),s=np.sin(np.radians(f("r")))); s.soft=np.array([bool(p.get("soft")) for p in q])
         # round things are smaller than their box
         for i,p in enumerate(q):
             if p["s"] in("cyl","ball"): s.a["w"][i]*=.86; s.a["d"][i]*=.86

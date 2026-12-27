@@ -1,7 +1,7 @@
 """Looks at a map from thousands of places where a player can stand and finds: flicker (two surfaces in the same plane), see-through (you look at the back of a surface),
 walk-through (you see something solid but nothing stops you), invisible walls."""
 import os, sys; sys.path.insert(0,'/root/mp')
-from see import *; import fixer; from scipy.spatial import cKDTree; import solids as SO, pickle, chk, maps2 as MM, props2 as P2, core, pal, back, ctypes, collections
+from see import *; import fixer, natural; from scipy.spatial import cKDTree; import solids as SO, pickle, chk, maps2 as MM, props2 as P2, core, pal, back, ctypes, collections
 from ml import L as LIB, fp
 TR=LIB.trace
 def vis(m):
@@ -14,11 +14,12 @@ def vis(m):
     for q in m.X:
         if q['s']!='mod': continue
         n=q['m']
-        if n not in see_D: see_D[n]=fixer.more(n,P2.REG[n]().done())
+        if n not in see_D: see_D[n]=natural.NEW[n] if n in natural.NEW else fixer.more(n,P2.REG[n]().done())
         for z,(V,N,F,c) in see_D[n].items():
             t=V[F]*[q['sx'],q['sy'],q['sz']]@Ry(q['r']).T+[q['x'],q['y'],q['z']]; k=c*H(pal.BASE.get(q['c'],q['c'])) if z=='P' and q['c']!='white' else c; add(t,k[F].mean(1),n); ZI.append((n,z,len(t)))
+    if getattr(m,'G',None) is not None: t,_,c=m.G.tris(); add(t,c,'terrain'); ZI.append(('','',len(t)))
     return np.concatenate(T).astype(np.float32),np.concatenate(C),np.concatenate(W),names
-see_D={}; ZI=[]; SEEN=collections.defaultdict(set)
+FAR=float(os.environ.get("FAR","0")); see_D={}; ZI=[]; SEEN=collections.defaultdict(set)
 def boxmesh(k,a,R,s):
     if k==2:
         n=14; t=np.linspace(0,2*np.pi,n+1); V=[]; c=np.stack([np.cos(t)/2,0*t,np.sin(t)/2],1); lo,hi=c-[0,.5,0],c+[0,.5,0]; T=np.concatenate([np.stack([lo[:-1],lo[1:],hi[1:]],1),np.stack([lo[:-1],hi[1:],hi[:-1]],1),np.stack([hi[:-1],hi[1:],0*hi[1:]+[0,.5,0]],1),np.stack([lo[:-1],lo[1:],0*lo[1:]-[0,.5,0]],1)])
@@ -34,6 +35,9 @@ def solid(m):
         if SO.isopen(q) and not q.get('nav'): _,a,R,s=SO.obb(q); t=boxmesh(1,a,R,s); T.append(t);W.append(np.full(len(t),len(names)));names.append(q); continue
         if q.get('nav') or q.get('deco') or q.get('soft') or q['c'] in('water','riverw'): continue
         t,_,_=core.mesh([q],pal.pal); T.append(t);W.append(np.full(len(t),len(names)));names.append(q)
+    for q in m.X:
+        if q['s']=='mod' and q['m'].startswith('Mesh'): t=SO.geo(q['m'])[1]*[q['sx'],q['sy'],q['sz']]@Ry(q['r']).T+[q['x'],q['y'],q['z']]; T.append(t);W.append(np.full(len(t),len(names)));names.append(dict(c='rockmesh',w=0,h=0,d=0))
+    if getattr(m,'G',None) is not None: t=m.G.tris()[0]; T.append(t);W.append(np.full(len(t),len(names)));names.append(dict(c='terrain',w=0,h=0,d=0))
     return np.concatenate(T).astype(np.float32),np.concatenate(W),names
 def tr(T,O,D,K,mx):
     T=np.ascontiguousarray(T.reshape(-1),np.float32); O,D=[np.ascontiguousarray(a,np.float32) for a in(O,D)]; t=np.zeros((len(O),K),np.float32); i=np.zeros((len(O),K),np.int32); TR(fp(T),len(T)//9,fp(O),fp(D),len(O),K,ctypes.c_float(mx),fp(t),fp(i)); return t,i
@@ -50,8 +54,8 @@ def audit(m,n=2600,rays=150,seed=1,quiet=False):
     for j in np.unique(i[sb,0]):
         w=W[j]; 
         if ZI[w][0]: SEEN[ZI[w][0]].add((ZI[w][1],int(j-B0[w])))
-    two=ok&(i[:,1]>=0)&(t[:,1]-t[:,0]<.035/np.maximum(abs(fr),.05))&(t[:,0]<160); j=np.where(two,i[:,1],0); fr2=(n_[j]*d).sum(1); par=abs((n_[i[:,0]]*n_[j]).sum(1))>.995; gap=(t[:,1]-t[:,0])*abs(fr)
-    rec('flicker',two&(fr<-.02)&(fr2<-.02)&par&(gap<.03)&(abs(C[i[:,0]]-C[j]).sum(1)>.05),lambda r:' / '.join(sorted((nm[W[i[r,0]]],nm[W[i[r,1]]]))))
+    two=ok&(i[:,1]>=0)&(t[:,1]-t[:,0]<np.maximum(.035,t[:,0]*FAR*1.1)/np.maximum(abs(fr),.05))&(t[:,0]<160); j=np.where(two,i[:,1],0); fr2=(n_[j]*d).sum(1); par=abs((n_[i[:,0]]*n_[j]).sum(1))>.995; gap=(t[:,1]-t[:,0])*abs(fr)
+    rec('flicker',two&(fr<-.02)&(fr2<-.02)&par&(gap<np.maximum(.03,t[:,0]*FAR))&(abs(C[i[:,0]]-C[j]).sum(1)>.05),lambda r:' / '.join(sorted((nm[W[i[r,0]]],nm[W[i[r,1]]]))))
     body=ok&(t[:,0]<40)&(O[:,1]+d[:,1]*t[:,0]-np.repeat(E[:,1],rays)<6)
     wt=np.flatnonzero(body&(ts[:,0]>t[:,0]+1.2)&(t[:,0]<30)); PT=O[wt]+d[wt]*t[wt,:1]; near=np.zeros(len(wt),bool)
     ob=[(1 if k==1 else k,a,R,s) for k,a,R,s,_ in SO.world(m,SOL)]+[SO.obb(q) for q in m.P if not q.get('nav') and not q.get('deco') and not q.get('soft') and q['c'] not in('water','riverw','clear')]; KP=cKDTree(PT) if len(PT) else None
@@ -59,7 +63,7 @@ def audit(m,n=2600,rays=150,seed=1,quiet=False):
         if KP is None: break
         c=KP.query_ball_point(o[1],np.linalg.norm(o[3])/2+1.3); c=np.array(c,int)
         if len(c): near[c]|=SO.inside(PT[c],o,.75)
-    rk=[samp for q in m.X if q['s']=='mod' and SO.ROCKS(q['m']) for samp in [SO.geo(q['m'])[1].reshape(-1,3)*[q['sx'],q['sy'],q['sz']]@Ry(q['r']).T+[q['x'],q['y'],q['z']]]]
+    rk=[samp for q in m.X if q['s']=='mod' and (SO.ROCKS(q['m']) or q['m'].startswith('Mesh')) for samp in [SO.geo(q['m'])[1].reshape(-1,3)*[q['sx'],q['sy'],q['sz']]@Ry(q['r']).T+[q['x'],q['y'],q['z']]]]
     if rk and len(PT): near|=cKDTree(np.concatenate(rk)).query(PT)[0]<1.5
     mask=np.zeros(len(t),bool); mask[wt[~near]]=True; rec('walk-through',mask,who)
     iw=np.flatnonzero((ts[:,0]<40)&(ts[:,0]<t[:,0]-1.2)&(js[:,0]>=0)&np.array([sn[SW[k]]['c'] not in('clear','trunk') if k>=0 else False for k in js[:,0]]))
