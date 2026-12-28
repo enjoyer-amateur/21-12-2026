@@ -1,5 +1,6 @@
 """Where the zone can end: open ground that both teams reach in a similar time."""
 import math, numpy as np, core
+SIZE={'Oil Rig':90,'Cargo Ship':75,'Hydro Dam':125,'Airport':130,'Rocket Base':125,'Rail Yard':125,'Frost Valley':130} # radius of the last circle: it holds about a quarter of all the ground you can walk on (MatchConfig.ZoneSize)
 def find(m,R=26,n=16):
     N=core.Nav(m); A,_=N.walk(N.near(*m.blue)); B,_=N.walk(N.near(*m.red)); K=[k for k in A if k in B]; P=np.array([(N.xs[c],y,N.zs[r]) for r,c,y in K]); a=np.array([A[k] for k in K]); b=np.array([B[k] for k in K])
     from scipy.spatial import cKDTree
@@ -14,7 +15,7 @@ def find(m,R=26,n=16):
             near=(np.hypot(P[q,0]-P[i,0],P[q,2]-P[i,2])<7)&(abs(P[q,1]-P[i,1])<2)
             if s>f and near.sum()>26: g.append(i)
         if len(g)>=40: break
-    g=np.array(g); C=[g[np.argmin(np.hypot(P[g,0],P[g,2]))]]
+    g=np.array(g); U=np.unique(P[:,[0,2]],axis=0); TU=cKDTree(U); sh=np.array([len(q) for q in TU.query_ball_point(P[g][:,[0,2]],SIZE[m.name])])/len(U); g=g[sh>=.8*np.quantile(sh,.9)]; print('zone',m.name,SIZE[m.name],'holds',round(float(sh[sh>=.8*np.quantile(sh,.9)].min()),2),'-',round(float(sh.max()),2),'of the ground'); C=[g[np.argmin(np.hypot(P[g,0],P[g,2]))]]
     while len(C)<n:
         d=np.min([np.hypot(P[g,0]-P[c,0],P[g,2]-P[c,2]) for c in C],0)
         if d.max()<22: break

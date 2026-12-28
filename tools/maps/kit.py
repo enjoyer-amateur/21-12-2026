@@ -41,6 +41,8 @@ def hall(x,z,w,d,h,r=0,y=0,sides="DWDW",c="wall",roof="roof",dw=12,t=1.4):
         if k=="O": q=[box(s*(ln/2-1),0,2,t,h,c) for s in(-1,1)]+[box(0,0,ln,t,2,c,h-2)]
         elif k=="D": e=(ln-dw)/2; q=[box(s*(dw+e)/2,0,e,t,h,c) for s in(-1,1)]+[box(0,0,dw,t,max(h-10,1),c,min(10,h-1))]
         elif k=="W": n=max(2,round(ln/14)+1); q=[box(0,0,ln,t,3.4,c),box(0,0,ln,t,h-8,c,8)]+[box(-ln/2+.6+i*(ln-1.2)/(n-1),0,1.2,t,4.6,c,3.4) for i in range(n)]
+        elif k=="H": # windows left and right, wall in the middle: a fireplace stands there
+            q=[box(0,0,ln,t,3.4,c),box(0,0,ln,t,h-8,c,8),box(0,0,8,t,4.6,c,3.4)]+[box(s*(ln/2-.6),0,1.2,t,4.6,c,3.4) for s in(-1,1)]
         elif k=="B": q=hole_wall(ln,h,c,t=t)
         else: q=[box(0,0,ln,t,h,c)]
         L+=at(px,pz,rr,0,q)

@@ -192,7 +192,7 @@ function Match.arrive(player: Player): boolean
 end
 
 local NAMES = { "Rex", "Milo", "Zed", "Kira", "Bolt", "Nova", "Finn", "Ivy" }
-local LOOKS = { "ranger", "polar", "ronin", "astro", "shadow", "recruit" }
+local LOOKS = { "blazer", "vest", "pilgrim", "ringwarden", "bloodletter", "clockwork" }
 local function bots(g: Game)
 	for _, bot in g.bots do
 		bot:Destroy()
@@ -247,8 +247,9 @@ local function zone(g: Game, fight: number, keep: boolean?)
 	end
 	g.info:SetAttribute("ZonePlace", pick)
 	g.info:SetAttribute("ZoneFrom", Vector3.new(0, 0, size + 14))
-	g.info:SetAttribute("ZoneTo", Vector3.new(places[pick][1], places[pick][3], Config.ZoneSize))
-	g.info:SetAttribute("ZoneBegin", fight + Config.ZoneWait)
+	local small = Config.ZoneSmall[map.Name] -- see MatchConfig
+	g.info:SetAttribute("ZoneTo", Vector3.new(places[pick][1], places[pick][3], Config.ZoneSize[map.Name] or 110))
+	g.info:SetAttribute("ZoneBegin", fight + (if small then Config.ZoneWaitSmall else Config.ZoneWait))
 	g.info:SetAttribute("ZoneEnd", fight + Config.ZoneStop)
 end
 
@@ -443,8 +444,11 @@ function Match.start(index: number, group: { Player })
 	end
 	task.spawn(function()
 		local shown = os.clock()
-		MapModels.wait()
+		MapModels.need(index, false, function(q)
+			info:SetAttribute("Built", q * 0.75)
+		end)
 		local place = MapBuilder.build(index, MapModels.Pieces, Nature.plant)
+		info:SetAttribute("Built", 1)
 		place:SetAttribute("Count", #place:GetChildren())
 		place.Parent = maps
 		g.place = place
@@ -472,7 +476,7 @@ function Match.start(index: number, group: { Player })
 					open += 1
 				end
 			end
-			if open == 0 and os.clock() - shown > 4.5 then
+			if open == 0 and os.clock() - shown > 3 then
 				break
 			end
 		end

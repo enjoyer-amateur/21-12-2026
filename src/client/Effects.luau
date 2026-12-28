@@ -44,10 +44,10 @@ Looks.glacier = { hot = hex("f4fdff"), main = hex("86d8ff"), deep = hex("2f6fc4"
 Looks.phoenix = { hot = hex("fff3c0"), main = hex("ffa02e"), deep = hex("d1331c"), bit = "flame", life = 1.4, width = 0.16, twist = true, tier = 3 }
 Looks.abyss = { hot = hex("f1dcff"), main = hex("a35cf2"), deep = hex("2a1466"), bit = "spiral", life = 1.5, width = 0.15, twist = true, tier = 4 }
 Looks.drake = { hot = hex("fff0b8"), main = hex("ff7a26"), deep = hex("9c1420"), bit = "flame", life = 1.6, width = 0.18, twist = true, tier = 4 }
-Looks.ember = { hot = hex("fffbd8"), main = hex("ff9a1e"), deep = hex("ff4a0a"), bit = "lick", life = 1.7, width = 0.2, twist = true, tier = 5 }
+Looks.ember = { hot = hex("ffd9d2"), main = hex("ff2b3c"), deep = hex("8a0a1c"), bit = "lick", life = 1.7, width = 0.2, twist = true, tier = 5 }
 Looks.violet = { hot = hex("fff0ff"), main = hex("c84dff"), deep = hex("7a1fff"), bit = "lick", life = 1.7, width = 0.2, twist = true, tier = 5 }
-Looks.tempest = { hot = hex("ffffff"), main = hex("4fc8ff"), deep = hex("1f6bff"), bit = "lick", life = 1.7, width = 0.2, twist = true, tier = 5 }
-local STORMY = { thunder = true, tempest = true, abyss = true, nova = true }
+Looks.tempest = { hot = hex("ffffff"), main = hex("ffdc9a"), deep = hex("d9962e"), bit = "lick", life = 1.7, width = 0.2, twist = true, tier = 5 }
+local STORMY = { thunder = true, abyss = true, nova = true }
 local function look(id: string): Look
 	return Looks[id] or Looks.round
 end

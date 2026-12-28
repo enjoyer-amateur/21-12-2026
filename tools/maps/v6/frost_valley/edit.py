@@ -1,6 +1,6 @@
 """Frost Valley v6: mining village No. 7, cut off by an avalanche. Everything is placed new.
 ground = src/land.py (terrain), landscape = src/back.py -> Back.pkl, models = src/models.py, wood.py, things.py, camp.py -> models.pkl"""
-import sys, math, numpy as np; sys.path.insert(0,'/root/v6/frost_valley/src'); sys.path.insert(0,'/root/mp')
+import sys, math, numpy as np; sys.path.insert(0,'/root/v7'); sys.path.insert(0,'/root/v6/frost_valley/src'); sys.path.insert(0,'/root/mp')
 import land, kit as K, v6; from ml import Rz,Rx
 from shape import *
 nature=False
@@ -30,11 +30,12 @@ SOLID={'DeadTree':[C_(-1,11,.8)],'IceHole':[B_(3.4,0,0,1.4,1.5,1.4),C_(0,1.1,.7,
  'LiftMast':[B_(0,-1.6,0,4.2,2.7,4.2),C_(1,34.5,.95),B_(0,33.6,0,1.2,1.1,13)],
  'Headframe':[bar((a*6,-1.6,b*5),(a*2.6,27,b*2.8),1.4) for a in pm for b in pm]+[bar((a*2.6,25,2.6),(a*4.4,-1.4,17),1.4) for a in pm]+[B_(0,26.6,0,8.4,.8,9.4),B_(0,28,0,.7,6.6,6.6),B_(0,-1,-2.6,5.8,2.9,5.2),C_(2.6,5,1.6,0,-2.6)]+[B_(0,y,a*z,2*x,.8,.8) for y,x,z in((6,5.3,4.5),(13,4.5,4),(20,3.6,3.5)) for a in pm]
   +[B_(0,0,19.8,10.8,8.4,1.2),B_(0,-1.5,16,11,1.8,8.4),B_(0,8.3,16,13,1,11.4,Rx(17)),B_(0,.3,16.6,4,3.6,2.6),B_(3.4,.3,17,1.8,2.6,2.4)]+[B_(s*5.2,0,16,1.2,8.4,8.4) for s in pm]+[B_(s*3.8,0,12.2,3.2,8,1.2) for s in pm]}
-def cab(w,d,h):
+import props2 as P2
+def cab(w,d,h,k):
     """log ends at the corners, roof, chimney; walls and floor are boxes of the layout"""
     g=d*.36; run,ri=d/2+2.3,g+.9; an=math.degrees(math.atan2(ri,run)); L=math.hypot(run,ri); top=h+.5+g+.45; o=[B_(a*(w/2-.4),0,b*(d/2-.4),3.6,h,3.6) for a in pm for b in pm]
-    return o+[(1,np.array([0,top-ri/2+.35,s*run/2]),Rx(s*an),np.array([w+3.8,1.9,L+.3])) for s in pm]+[B_(w*.28,h,-d*.18,3.8,g+5.6,3.8)]
-SOLID.update({f'Cabin{w}x{d}x{h}{k}':cab(w,d,h) for w,d,h,k in((34,26,11,'DWDW'),(30,24,11,'WDWD'),(36,26,12,'DBDW'),(30,24,11,'WDBD'),(28,24,11,'DWDB'),(28,24,11,'DBDW'))})
+    return o+[(1,np.array([0,top-ri/2+.35,s*run/2]),Rx(s*an),np.array([w+3.8,1.9,L+.3])) for s in pm]+[B_(P2.chim(w,d,k)[0],h,P2.chim(w,d,k)[1],3.8,g+5.6,3.8)]
+SOLID.update({f'Cabin{w}x{d}x{h}{k}':cab(w,d,h,k) for w,d,h,k in((34,26,11,'DHDW'),(30,24,11,'HDWD'),(36,26,12,'DBDH'),(30,24,11,'HDBD'),(28,24,11,'DHDB'),(28,24,11,'DBDH'))})
 _t=math.hypot(14,15.17); SOLID.update(Chapel=[(1,np.array([0,24.5-15.17/2,s*7]),Rx(s*47.3),np.array([33,1.7,_t])) for s in pm]+[B_(-10,19,0,8.6,19.5,8.6),B_(-10,38,0,10,5,10),B_(-10,43,0,4,11,4)]+[B_(s*15.9,-.6,0,3.6,.85,11.4) for s in pm],
  Lookout=[bar((a*8.6,-1.2,b*8.6),(a*7,26.6,b*7),1.5) for a in pm for b in pm]+[B_(0,26,0,20,1.5,20),B_(0,27.5,0,14,2.4,14),B_(0,29.9,0,8,2.6,8)],
  LogBridge=[B_(s*19.2,-10,0,4,8.6,10.8) for s in pm]+[B_(0,-2.4,0,41,1.8,9)],
@@ -68,7 +69,7 @@ def edit(m):
     A(hull(K.box(0,0,41,14,1.4,'rock',-1.4),[K.box(0,s*7.2,41,1.7,3.4,'rock') for s in(-1,1)]),mod('ArchBridge',0,0))
     for z in(-52,52): A(hull(K.box(0,z,40.6,9.4,.6,'wood',-.62),[K.box(0,z+s*4.5,39,.6,3.1,'wood') for s in(-1,1)]),mod('LogBridge',0,z,0 if z<0 else 180))
     # --- cabins ----------------------------------------------------------------------------------------------------------
-    S_=['DWDW','WDWD','DBDW','WDBD','DWDB','DWDW','WDWD','DBDW','WDWD']
+    S_=['DHDW','HDWD','DBDH','HDBD','DHDB','DHDW','HDWD','DBDH','WDWD']
     for i,((x,z,w,d,r),sd) in enumerate(zip(land.CABINS,S_)):
         L=cabin(x,z,w,d,12 if w==36 else 11,r,0,sd)
         if i==8: # chapel: same walls, own look
@@ -76,9 +77,8 @@ def edit(m):
             for q in L:
                 if q['s']=='mod': q['m']='Chapel'
             A(L,K.at(x,z,r,0,[mod('Altar',12-1.2,0,-90) if 0 else mod('Altar',0,-7.6,0),*[mod('Pew',s*6.4,z_,180) for s in(-1,1) for z_ in(1.2,5.2)],light(0,9,0,'#ffc988',30,1.3)])); continue
-        q=r if x<0 else r-180; hh=12 if w==36 else 11
-        A(L,K.at(x,z,q,0,[mod('Hearth',w*.28,-d*.18),fx('fireplace',w*.28,.7,-d*.18+.2),mod('Table8',-w*.2,d*.2,0),*(put("Bunk",w*.5-3.8,d*.5-6.6,3.4,6.4,8) if i%3==1 else [mod('Stove',-w*.5+6.8,-d*.5+3.0)])]))
-    hd("loft",-174,88,20,0,"Under the loft bed in the west cabin"); hd("crate",-62,121,150,None,"Crate behind the mill cabin"); hd("barrels",-132,68,-60,None,"Barrels at the long cabin"); hd("loft",174,-88,200,0,"Under the loft bed in the east cabin"); hd("barrels",62,-117,-30,None,"Barrels behind the chapel")
+        import rooms7; A(L); rooms7.cabin(m,A,x,z,w,d,12 if w==36 else 11,r,sd,i)
+    hd("crate",-62,121,150,None,"Crate behind the mill cabin"); hd("barrels",-132,68,-60,None,"Barrels at the long cabin"); hd("barrels",62,-117,-30,None,"Barrels behind the chapel")
     # --- west hill: look-out, lift station -----------------------------------------------------------------------------
     h=y(-126,-68); A(K.at(-126,-68,0,h,hull([K.box(a*8,b*8,1.4,1.4,26,'wood') for a in(-1,1) for b in(-1,1)],K.box(0,0,17,17,1,'wood',15),K.box(0,-7.6,16,1,3.4,'wood',16),K.box(0,7.6,16,1,3.4,'wood',16),K.box(7.6,0,1,14,3.4,'wood',16),K.box(-7.6,-5,1,5,3.4,'wood',16),K.box(-7.6,5,1,5,3.4,'wood',16),K.box(0,0,17,17,3,'wood',27))+[mod('Lookout'),light(0,23.6,0,'#ffbf73',26,1.2)]),K.ladder(-134.5,-68,h,h+16,-90))
     a=np.array(land.LIFT[0]); b=np.array(land.LIFT[1]); u=(b-a)/np.linalg.norm(b-a); r0=-math.degrees(math.atan2(u[1],u[0])); import camp_line as CL

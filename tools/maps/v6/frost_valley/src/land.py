@@ -24,7 +24,7 @@ def westhill(x,z,n): # shelf 7 in the south and east, top 14, rock in the north 
 def minehill(x,z,n):
     """height of the mine hill, without the tunnel: rock in the west and north, snow slopes in the east and south"""
     x=np.asarray(x,float); z=np.asarray(z,float); dx,dz=x-MINE[0],z-MINE[1]; k=S(abs(dz),20,28); wob=1.8*np.sin(x*.13)+1.4*np.sin(x*.29+1); wv=1.6*np.sin(z*.17+.6)*k
-    h=17.2+k*(.8*n+np.where(dz<0,5.6*np.exp(-((dx-12)/26)**2-((dz+33)/13)**2)-1.6*S(-dx,20,42),-2.2*S(dz,24,38)+1.4*np.sin(dx*.11)))
+    h=17.2+2.2*(1-S(abs(dz),21,38))+k*(.8*n+np.where(dz<0,5.6*np.exp(-((dx-12)/26)**2-((dz+33)/13)**2)-1.6*S(-dx,20,42),-2.2*S(dz,24,38)+1.4*np.sin(dx*.11)))
     west=S(dx+wv,-47,-43); north=S(dz-wob*.6,-46,-42); path=np.exp(-((dx-0)/15)**2); s1=1-S(dz+wob*.5,36,40); s2=1-S(dz,33,76); s3=1-S(dz,30,62); east=np.where(dx>16,np.maximum(s3,s2*path),np.maximum(s1,s2*path)); sth=np.where(dx>6,np.maximum(east,s2*path),east)
     e1=1-S(dx+3*np.sin(z*.1),44,80); e2=1-S(dx,46.5,50); w_=S(abs(dz),14,19); return h*west*north*sth*(e2*(1-w_)+e1*w_)
 def ground(m=None):

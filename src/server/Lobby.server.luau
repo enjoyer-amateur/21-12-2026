@@ -20,6 +20,8 @@ local TEST = RunService:IsStudio() or require(Shared.Test).On
 local MIN = if TEST then 1 else Config.MinPlayers
 local COUNTDOWN = if TEST then 10 else Config.Countdown
 
+local bootAt = os.clock()
+workspace:SetAttribute("BootStep", 0) -- the loading screen shows it (src/first)
 Players.CharacterAutoLoads = false -- nobody appears before there is a floor to stand on
 ModelBuilder.build() -- first the shapes, the lobby is made of them
 LobbyBuilder.build()
@@ -30,7 +32,8 @@ for _, player in Players:GetPlayers() do
 	end
 end
 Atmosphere.apply()
-MapModels.start()
+workspace:SetAttribute("BootStep", 1)
+workspace:SetAttribute("BootServer", math.floor((os.clock() - bootAt) * 10) / 10) -- seconds
 
 local state = Instance.new("Folder")
 state.Name = "LobbyState"
@@ -201,6 +204,15 @@ local function setup(player: Player)
 	end
 end
 newVote()
+task.spawn(function() -- the three maps of the vote get ready while people walk around
+	task.wait(3)
+	while true do
+		for _, index in table.clone(options) do
+			MapModels.need(index, true)
+		end
+		task.wait(1)
+	end
+end)
 state:SetAttribute("Count", 0)
 state:SetAttribute("Need", MIN)
 state:SetAttribute("Seconds", -1)

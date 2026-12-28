@@ -18,7 +18,7 @@ def ready(F):
     if m.G is not None:
         for h in m.hides: h['y']=v6.stand(m,h['x'],h['z'],h['y'])
         m.smokes=[(x,z,v6.stand(m,x,z,y)) for x,z,y in m.smokes]; m.blue,m.red=[(p[0],p[1],v6.stand(m,*p)) for p in(m.blue,m.red)]
-    Q=P2.finish(m.P); m.X=[q for q in Q if q['s'] in('mod','light','tree','sign','fx','ladder')]; m.P=[q for q in Q if q['s'] not in('mod','light','tree','sign','fx','ladder')]; m.L=[q for q in m.X if q['s']=='ladder']; import clear; clear.run(m); return m
+    Q=P2.finish(m.P); m.X=[q for q in Q if q['s'] in('mod','light','tree','sign','fx','ladder')]; m.P=[q for q in Q if q['s'] not in('mod','light','tree','sign','fx','ladder')]; m.L=[q for q in m.X if q['s']=='ladder']; import clear; clear.run(m); sys.path.insert(1,'/root/v7'); import v7; v7.run(m); return m
 if __name__=='__main__':
     for F in MM.MAPS:
         if len(sys.argv)>1 and F.__name__ not in sys.argv[1:]: continue

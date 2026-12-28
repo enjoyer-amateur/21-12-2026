@@ -239,9 +239,12 @@ def cabin_mesh(w,d,h,sides,parts,seed=1):
     m.box(w*.28,h,-d*.18,3,g+3.4,3,'#8d8f96',.2); m.box(w*.28,h+g+3.2,-d*.18,3.6,.7,3.6,'#70737b',.15); m.box(w*.28,h+g+3.8,-d*.18,3.7,.5,3.7,SNOW,.22); m.box(0,-.02,0,w-1.4,.12,d-1.4,'#7a5636',.03); return m
 _H=K.hall
 def fx(k,x,y,z,s=1): return dict(s='fx',k=k,x=x,y=y,z=z,r=0,sc=s)
+def chim(w,d,sides): # the chimney stands over the fireplace, at the wall marked H
+    i=sides.find('H'); return (w*.28,-d*.18) if i<0 else ((0,-d/2+2.5),(w/2-2.5,0),(0,d/2-2.5),(-w/2+2.5,0))[i]
 def cabin(x,z,w,d,h=11,r=0,y=0,sides="DWDW"):
+    cx_,cz_=chim(w,d,sides)
     P=_H(0,0,w,d,h,0,0,sides,'wood','roof',10,1.4); n=reg(f'Cabin{w}x{d}x{h}{sides}',lambda:cabin_mesh(w,d,h,sides,P,w)); g=d*.36
-    return K.at(x,z,r,y,hull(P,K.ramp(0,d/4+.5,w+2,d/2+1,g,'roof',h+1),K.ramp(0,-d/4-.5,w+2,d/2+1,g,'roof',h+1,180),K.box(w*.28,-d*.18,3,3,g+3,'rock',h))+[mod(n),light(0,h-2,0,'#ffbf73',30,1.3),fx('chimney',w*.28,h+g+4.4,-d*.18)])
+    return K.at(x,z,r,y,hull(P,K.ramp(0,d/4+.5,w+2,d/2+1,g,'roof',h+1),K.ramp(0,-d/4-.5,w+2,d/2+1,g,'roof',h+1,180),K.box(cx_,cz_,3,3,g+3,'rock',h))+[mod(n),light(0,h-2,0,'#ffbf73',30,1.3),fx('chimney',cx_,h+g+4.4,cz_)])
 def snowbank(m):
     u,v=np.meshgrid(np.linspace(-1,1,21),np.linspace(-1,1,11)); y=3.7*np.clip(1-abs(u)**5,0,1)*np.clip(1-abs(v)**2.6,0,1)**.8*(1+.12*np.sin(u*7)+.1*np.sin(v*5+u*3)); m.sheet(np.stack([u*9.6,y-.1,v*3.4],-1),SNOW)
 on('SnowBank',m_(snowbank))

@@ -86,10 +86,12 @@ local function tables(m: Model, kind: string, foot: number, info: any)
 	end
 end
 local function figure(parent: Instance, id: string, base: CFrame, size: number)
-	local model = ModelLib.figure(id)
-	model:ScaleTo(size)
-	model:PivotTo(base * cfn(0, 2.8 * size, 0))
-	model.Parent = parent
+	task.spawn(function() -- the clothes come a little later than the buildings, nobody has to wait for a statue
+		local model = ModelLib.figure(id)
+		model:ScaleTo(size)
+		model:PivotTo(base * cfn(0, 2.8 * size, 0))
+		model.Parent = parent
+	end)
 	person(parent, base, 1.5 * size, 5.4 * size)
 end
 
@@ -103,9 +105,9 @@ fill.Studio = function(m, _, info)
 	tables(m, "Players", 1.62, info)
 end
 fill.Ranks = function(m, base) -- on the three pedestals
-	figure(m, "agent", base * cfn(0, 8.38, 7.5), 1.42)
-	figure(m, "astro", base * cfn(11.6, 6.38, 4.6), 1.3)
-	figure(m, "polar", base * cfn(-11.6, 5.18, 4.6), 1.3)
+	figure(m, "ember", base * cfn(0, 8.38, 7.5), 1.42)
+	figure(m, "tempest", base * cfn(11.6, 6.38, 4.6), 1.3)
+	figure(m, "clockwork", base * cfn(-11.6, 5.18, 4.6), 1.3)
 end
 fill.Bank = function(m, base) -- warm light in the open vault
 	light(m, base * cfn(-7, 13, 11), hex("ffd27a"), 1.6, 20)

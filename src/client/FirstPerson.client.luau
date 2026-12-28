@@ -120,9 +120,9 @@ end
 
 -- Sleeve, glove and strap for every outfit
 local DRESS: { [string]: { string } } = {
-	none = { "59654a", "3d424e", "c9802f" }, recruit = { "5f7046", "3a3f38", "a8864a" }, ranger = { "7a4a2a", "3f352c", "d9a441" }, polar = { "eef4fa", "3f8fd0", "ffb347" },
-	ronin = { "9c2331", "2b2b36", "e8c35a" }, astro = { "f2f5fa", "59627a", "ff8a1f" }, shadow = { "2c2740", "221f30", "8a5cff" }, agent = { "2b2a33", "f0ece2", "ffc53a" },
-	dragon = { "7d1420", "2a1c22", "ff7a1f" }, ember = { "3a1a14", "2a1a18", "ff9a1e" }, violet = { "33204f", "241a36", "c84dff" }, tempest = { "1f3f78", "1b2740", "5fe0ff" },
+	none = { "59654a", "3d424e", "c9802f" }, blazer = { "26262f", "17171d", "b9bcc8" }, vest = { "e2e2ea", "1c1c23", "b9bac6" }, pilgrim = { "26262f", "cfc9c6", "8b8e9c" },
+	arcane = { "26262f", "17171d", "a566ff" }, ringwarden = { "26262f", "2b2c35", "c9ccd8" }, bloodletter = { "26262f", "17171d", "a02a31" }, clockwork = { "26262f", "d6d6de", "e2b25a" },
+	cascade = { "26262f", "241a36", "9a5cf5" }, ember = { "211a20", "17121a", "ff2b3c" }, violet = { "24202e", "17171d", "9a5cf5" }, tempest = { "26262f", "e9e6e6", "dcb271" },
 }
 local TURN = CFrame.Angles(0, math.pi, 0):Inverse() -- props look to -Z, the rifle doesn't
 local function build()

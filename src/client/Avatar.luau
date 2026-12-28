@@ -28,6 +28,12 @@ function Avatar.load()
 			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 			humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 			humanoid.EvaluateStateMachine = false
+			-- hair, hats and clothes hang on welds, and those only work in the world. In a menu they would lie far away.
+			for _, d in result:GetDescendants() do
+				if d:IsA("Weld") and d.Name == "AccessoryWeld" and d.Part0 and d.Part1 then
+					d.Part0.CFrame = d.Part1.CFrame * d.C1 * d.C0:Inverse()
+				end
+			end
 			source = result
 		else
 			warn("Avatar could not be loaded: " .. tostring(result))
@@ -37,6 +43,10 @@ function Avatar.load()
 	while state == "busy" do
 		task.wait()
 	end
+end
+
+function Avatar.isReady(): boolean
+	return state == "done"
 end
 
 -- moving: stands in the world and breathes. Otherwise a still copy for the menus.

@@ -1,0 +1,29 @@
+--!strict
+-- All numbers of a match in one place
+local Test = require(script.Parent.Test)
+return {
+	RoundsToWin = 4, -- first team with 4 rounds
+	SoloRounds = 2, -- alone against the training bots
+	SwapAfter = 3, -- the teams change sides after round 3
+	PlanTime = if Test.On then 6 else 9, -- look at the map, nobody can walk or shoot
+	RoundTime = 240, -- 4:00 on the clock
+	ZoneWait = 60, -- the zone starts to close at 3:00
+	ZoneStop = 220, -- and stands still at 0:20
+	ZoneSize = 42, -- radius at the end, in studs
+	-- the oil rig and the cargo ship are much smaller than the other maps: there it starts at 2:00 and ends bigger
+	ZoneSmall = { ["Oil Rig"] = true, ["Cargo Ship"] = true } :: { [string]: boolean },
+	ZoneWaitSmall = 120,
+	ZoneSizeSmall = 50,
+	ZoneOut = 8, -- seconds you survive outside
+	RoundEndTime = 4,
+	ResultTime = 11,
+	Bots = 5,
+	Fuel = 6, -- seconds a bullet can fly
+	Speed = 90,
+	Boost = 150,
+	Brake = 45,
+	Reload = 1, -- the server allows no faster shots
+	CoinsWin = 250,
+	CoinsLose = 100,
+	CoinsKill = 50,
+}

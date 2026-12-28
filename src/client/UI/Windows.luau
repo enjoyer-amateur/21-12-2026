@@ -118,7 +118,34 @@ function Windows.close()
 	end)
 end
 
+-- A window is built when it is opened the first time. All of them at the start were 21,000 things nobody had asked for.
+local builders: { [string]: () -> () } = {}
+-- The 3D models in it follow one after another, so it opens at once
+local jobs: { () -> () } = {}
+local working = false
+local function later(job: () -> ())
+	table.insert(jobs, job)
+	if not working then
+		working = true
+		task.spawn(function()
+			while #jobs > 0 do
+				task.wait()
+				local begin = os.clock()
+				repeat
+					(table.remove(jobs, 1) :: () -> ())()
+				until #jobs == 0 or os.clock() - begin > 0.006
+			end
+			working = false
+		end)
+	end
+end
+
 function Windows.open(id: string, pane: string?)
+	local build = builders[id]
+	if build then
+		builders[id] = nil
+		build()
+	end
 	local window = windows[id]
 	if not window or open == window then
 		if window and pane then
@@ -243,13 +270,24 @@ end
 
 -- Items ---------------------------------------------------------------------------------
 local function preview(parent: Instance, kind: string, item: any, size: UDim2, position: UDim2, group: string, turn: number): (() -> ())?
-	local model = if item.dressed then Models.of("Players", item.id) else Models.of(kind, item.id)
 	local yaw = if kind == "Rifles" then -14 elseif kind == "Players" or kind == "Auras" then 200 else -25
 	if kind == "Auras" then
 		Models.aura(parent, item.id, size, position, group)
 	end
-	local _, stop = Models.show(parent, model, size, position, group, turn, yaw)
-	return stop
+	local function show(): (() -> ())?
+		local model = if item.dressed then Models.of("Players", item.id) else Models.of(kind, item.id)
+		local _, stop = Models.show(parent, model, size, position, group, turn, yaw)
+		return stop
+	end
+	if turn > 0 then -- the big one in the collection, at once
+		return show()
+	end
+	later(function()
+		if parent.Parent then
+			show()
+		end
+	end)
+	return nil
 end
 
 local function itemColors(item: any): (Color3, Color3)
@@ -264,7 +302,8 @@ local function buyCard(pane: Pane, kind: string, item: any, order: number, group
 	if item.rarity == "Legendary" or item.rarity == "Mythic" or item.set then
 		Kit.gleam(face, 12, group, 4.4)
 	end
-	preview(face, kind, item, UDim2.fromOffset(170, 78), UDim2.new(0.5, 0, 0, 72), group, 0)
+	local person = kind == "Players" or kind == "Auras" -- people are tall, rifles are wide
+	preview(face, kind, item, if person then UDim2.fromOffset(170, 98) else UDim2.fromOffset(170, 78), UDim2.new(0.5, 0, 0, if person then 66 else 72), group, 0)
 	Kit.text(face, item.name, 14, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 113) })
 	Kit.rarity(face, item.rarity, UDim2.fromOffset(8, 8), Vector2.zero, group)
 	local bottom = UDim2.new(0.5, 0, 1, -8)
@@ -352,7 +391,7 @@ local function crateCard(pane: Pane, crate: any, order: number)
 		picture.Position = UDim2.new(0.5, 0, 0, 74 + math.sin(t * 2 + order) * 4)
 	end)
 	Kit.rarity(face, crate.rarity, UDim2.fromOffset(8, 8), Vector2.zero, "Crates")
-	Kit.text(face, crate.name, 15, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 131) })
+	Kit.text(face, crate.name, 15, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 134) })
 	local plate, count = countBadge(face, UDim2.new(1, -8, 0, 8), 8)
 	local bottom = Vector2.new(0.5, 1)
 	local buy, price = Kit.button(face, { size = Vector2.new(126, 46), position = UDim2.new(0.5, -64, 1, -10), anchor = bottom, color = "green", icon = if crate.gems then "gem" else "coin", text = "00,000", textSize = 13, iconSize = 28, group = "Crates", onClick = function(button)
@@ -401,17 +440,34 @@ local function buildShop()
 	local pane = w.panes.featured
 	for i, offer in State.Offers :: { any } do
 		local c = Skins.Auras[offer.id]
-		local card, face = Kit.card(pane.frame, c[2], c[3]:Lerp(Color3.new(), 0.45), i, UDim2.fromOffset(264, 352), UDim2.fromOffset((i - 1) * 279, 0))
+		-- dark in the middle, so the fire shines
+		local card, face = Kit.card(pane.frame, c[3]:Lerp(Color3.new(), 0.25), c[3]:Lerp(Color3.new(), 0.82), i, UDim2.fromOffset(264, 404), UDim2.fromOffset((i - 1) * 279, 0))
 		table.insert(pane.cards, card)
+		local frame = make("Frame", { Name = "Edge", Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), BackgroundTransparency = 1, ZIndex = 4 }, face)
+		Kit.corner(frame, 9)
+		local line = Kit.stroke(frame, 3, WHITE)
+		local shimmer = make("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, c[2]), ColorSequenceKeypoint.new(0.5, c[1]), ColorSequenceKeypoint.new(1, c[3]) }) }, line)
 		Kit.gleam(face, 12, "Shop", 3.4 + i * 0.5)
-		-- you in the outfit, burning, the rifle and the bullet below
-		preview(face, "Auras", { id = offer.id, dressed = true }, UDim2.fromOffset(210, 190), UDim2.new(0.5, 0, 0, 128), "Shop", 0)
-		preview(face, "Rifles", { id = offer.id }, UDim2.fromOffset(176, 74), UDim2.new(0.5, -34, 0, 238), "Shop", 0)
-		preview(face, "Bullets", { id = offer.id }, UDim2.fromOffset(84, 60), UDim2.new(1, -46, 0, 238), "Shop", 0)
-		Kit.text(face, offer.name, 14, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 10), ZIndex = 8 })
-		Kit.text(face, "rifle + bullet + outfit + aura", 15, { FontFace = Theme.Body, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 268), ZIndex = 8 })
+		-- you in the outfit, burning, looking left and right
+		preview(face, "Auras", { id = offer.id, dressed = true }, UDim2.fromOffset(220, 186), UDim2.new(0.5, 0, 0, 160), "Shop", -24)
+		Kit.title(face, offer.name, 15, WHITE, c[2], { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 10), ZIndex = 9 })
+		local tag = Kit.rarity(face, "Exclusive", UDim2.new(0.5, 0, 0, 42), nil, "Shop")
+		tag.ZIndex = 9
+		-- the four things in the set
+		for n, thing in { { "RIFLE", "Rifles" }, { "BULLET", "Bullets" }, { "SKIN", "player" }, { "AURA", "aura" } } do
+			local x = 14 + (n - 1) * 60
+			local well = make("Frame", { Name = thing[1], Size = UDim2.fromOffset(54, 50), Position = UDim2.fromOffset(x, 262), BackgroundColor3 = c[3]:Lerp(Color3.new(), 0.7), BackgroundTransparency = 0.15, ZIndex = 7 }, face)
+			Kit.corner(well, 10)
+			Kit.stroke(well, 2.5, c[2])
+			if n <= 2 then
+				preview(well, thing[2], { id = offer.id }, if n == 1 then UDim2.fromOffset(52, 40) else UDim2.fromOffset(44, 38), UDim2.fromScale(0.5, 0.5), "Shop", 0)
+			else
+				Kit.icon(well, thing[2], 42, UDim2.fromScale(0.5, 0.5), nil, 8)
+			end
+			Kit.text(face, thing[1], 8.5, { Size = UDim2.fromOffset(60, 14), Position = UDim2.fromOffset(x - 3, 315), ZIndex = 8 })
+		end
 		local buy: GuiButton
-		buy = Kit.button(face, { size = Vector2.new(200, 50), position = UDim2.new(0.5, 0, 1, -10), anchor = Vector2.new(0.5, 1), color = "green", icon = "robux", text = tostring(offer.robux), textSize = 18, iconSize = 34, group = "Shop", gleam = true, onClick = function(button)
+		buy = Kit.button(face, { size = Vector2.new(216, 54), position = UDim2.new(0.5, 0, 1, -10), anchor = Vector2.new(0.5, 1), color = "green", icon = "robux", text = tostring(offer.robux), textSize = 20, iconSize = 36, group = "Shop", gleam = true, onClick = function(button)
 			local answer = State.buySet(offer.id)
 			if answer == "bought" then
 				State.wearSet(offer.id)
@@ -425,17 +481,27 @@ local function buildShop()
 			end
 		end })
 		local label = buy:FindFirstChildWhichIsA("TextLabel", true)
+		local calm = false
+		buy.AnchorPoint, buy.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+		local beat = make("UIScale", {}, buy)
+		FX.loop("Shop", function(t) -- the button breathes until the set is yours
+			beat.Scale = if calm then 1 else 1 + 0.03 * math.max(0, math.sin(t * 3.2 + i))
+			shimmer.Rotation = 45 + math.sin(t * 1.4 + i) * 60
+		end)
 		local function refresh()
 			if label then
-				label.Text = if State.Owned["Rifles" .. offer.id] then "WEAR" else tostring(offer.robux)
+				local owned = State.Owned["Rifles" .. offer.id]
+				local on = owned and State.Equipped.Rifles == offer.id and State.Equipped.Bullets == offer.id and State.Equipped.Players == offer.id and State.Equipped.Auras == offer.id
+				label.Text = if on then "ON" elseif owned then "WEAR" else tostring(offer.robux)
+				calm = owned
 			end
 		end
 		State.Changed:Connect(refresh)
 		refresh()
 	end
-	Kit.text(pane.frame, "TODAY'S PICKS", 14, { Size = UDim2.fromOffset(300, 20), Position = UDim2.fromOffset(2, 370), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.Yellow })
-	for i, pick in { { "Rifles", "dragon" }, { "Bullets", "phoenix" }, { "Players", "shadow" }, { "Auras", "inferno" } } do
-		buyCard(pane, pick[1], find(pick[1], pick[2]), i + 3, "Shop", UDim2.fromOffset(194, 190), UDim2.fromOffset((i - 1) * 209, 400))
+	Kit.text(pane.frame, "TODAY'S PICKS", 14, { Size = UDim2.fromOffset(300, 20), Position = UDim2.fromOffset(2, 420), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.Yellow })
+	for i, pick in { { "Rifles", "dragon" }, { "Bullets", "phoenix" }, { "Players", "cascade" }, { "Auras", "inferno" } } do
+		buyCard(pane, pick[1], find(pick[1], pick[2]), i + 3, "Shop", UDim2.fromOffset(194, 190), UDim2.fromOffset((i - 1) * 209, 452))
 	end
 	for name, kind in { rifles = "Rifles", bullets = "Bullets", skins = "Players" } do
 		grid(w.panes[name], Vector2.new(194, 190), 15)
@@ -458,8 +524,8 @@ local function buildAuras()
 	end
 end
 local function buildCrates()
-	local w = window("Crates", "CRATES", "crate3", hex("7ce0ff"), hex("1d5fe0"))
-	grid(w.panes.main, Vector2.new(264, 211), 13)
+	local w = window("Crates", "CRATES", "crate3", hex("7ce0ff"), hex("1d5fe0"), nil, 640)
+	grid(w.panes.main, Vector2.new(264, 234), 13) -- room between the name and the button
 	for i, crate in CrateData.List :: { any } do
 		crateCard(w.panes.main, crate, i)
 	end
@@ -643,7 +709,7 @@ local function buildCollection()
 			local a, b = itemColors(item)
 			local card, face = Kit.card(pane.frame, a, b, i)
 			table.insert(pane.cards, card)
-			preview(face, kind, item, UDim2.fromOffset(150, 80), UDim2.new(0.5, 0, 0, 74), "Collection", 0)
+			preview(face, kind, item, if kind == "Players" or kind == "Auras" then UDim2.fromOffset(150, 98) else UDim2.fromOffset(150, 80), UDim2.new(0.5, 0, 0, if kind == "Players" or kind == "Auras" then 66 else 74), "Collection", 0)
 			Kit.text(face, item.name, 13, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 119) })
 			Kit.rarity(face, item.rarity, UDim2.fromOffset(10, 10), Vector2.zero)
 			local chosen = Kit.stroke(make("Frame", { Name = "Chosen", Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), BackgroundTransparency = 1, ZIndex = 8 }, face), 3, WHITE)
@@ -912,17 +978,18 @@ function Windows.build(screen: ScreenGui, maps: { any })
 	toasts = Kit.area(screen, "Toasts", Vector2.new(0.5, 0), Vector2.new(0, 96), Vector2.new(600, 200))
 	toasts.ZIndex = 50
 	make("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, toasts)
-	buildPlay(maps)
-	buildShop()
-	buildAuras()
-	buildCrates()
-	buildMoney("Coins", "coin", Catalog.Coins, hex("ffe14d"), hex("ff8a00"))
-	buildMoney("Gems", "gem", Catalog.Gems, hex("7ce0ff"), hex("1d5fe0"))
-	buildCollection()
-	buildQuests()
-	buildDaily()
-	buildRanks()
-	buildSettings()
+	builders = {
+		Play = function()
+			buildPlay(maps)
+		end,
+		Shop = buildShop, Auras = buildAuras, Crates = buildCrates, Collection = buildCollection, Quests = buildQuests, Daily = buildDaily, Ranks = buildRanks, Settings = buildSettings,
+		Coins = function()
+			buildMoney("Coins", "coin", Catalog.Coins, hex("ffe14d"), hex("ff8a00"))
+		end,
+		Gems = function()
+			buildMoney("Gems", "gem", Catalog.Gems, hex("7ce0ff"), hex("1d5fe0"))
+		end,
+	}
 	ready = true
 end
 

@@ -7,22 +7,48 @@ local Skins = require(script.Parent.Skins)
 local ModelLib = {}
 local HALF = CFrame.Angles(0, math.pi, 0)
 local folder: Folder? = nil
-local pieces: { [string]: { MeshPart } }? = nil
 
+-- The pieces arrive one after another while the game starts. A family is one thing with all its pieces ("Table", "Wear_Judge").
+-- The folder knows how many pieces each family has (attribute N_<family>), so everybody waits only for what he needs.
+local families: { [string]: { MeshPart } } = {}
+function ModelLib.familyOf(name: string): string
+	local kind, model = string.match(name, "^(%a+)_(%a+)_")
+	if kind == "Wear" then
+		return kind .. "_" .. (model :: string)
+	end
+	return string.match(name, "^(.-)_") or name
+end
 local function assets(): Folder
 	local found = folder
 	if not found then
 		found = ReplicatedStorage:WaitForChild("ModelAssets", 60) :: Folder
-		while #found:GetChildren() < (found:GetAttribute("Count") or 0) do -- the pieces arrive one after another
-			task.wait()
+		if folder then -- somebody else was faster while we waited
+			return folder :: Folder
 		end
 		folder = found
+		local function sort(part: Instance)
+			local name = ModelLib.familyOf(part.Name)
+			local list = families[name] or {}
+			families[name] = list
+			table.insert(list, part :: MeshPart)
+		end;
+		(found :: Folder).ChildAdded:Connect(sort)
+		for _, part in (found :: Folder):GetChildren() do
+			sort(part)
+		end
 	end
 	return found :: Folder
 end
+function ModelLib.family(name: string): { MeshPart }
+	local from = assets()
+	while #(families[name] or {}) < (from:GetAttribute("N_" .. name) or 0) do
+		task.wait()
+	end
+	return families[name] or {}
+end
 
 local function piece(name: string, color: Color3, glow: boolean?): MeshPart
-	local part = (assets():WaitForChild(name) :: MeshPart):Clone()
+	local part = (assets():WaitForChild(name, 90) :: MeshPart):Clone()
 	part.Color = color
 	if glow then -- a little darker, so it glows softly and doesn't burn out
 		part.Material = Enum.Material.Neon
@@ -76,20 +102,11 @@ end
 
 -- Things for the lobby. only: just these pieces of it. base: middle of the ground under it, front to -Z. solid: people bump into it.
 function ModelLib.prop(name: string, base: CFrame, colors: { [string]: Color3 }, parent: Instance?, scale: (number | Vector3)?, solid: boolean?, only: { [string]: boolean }?): Model
-	local map = pieces
-	if not map then
-		map = {}
-		for _, part in assets():GetChildren() do
-			local group = string.match(part.Name, "^(.-)_") :: string
-			map[group] = map[group] or {}
-			table.insert(map[group], part :: MeshPart)
-		end
-		pieces = map
-	end
+	local list = ModelLib.family(name)
 	local s = if typeof(scale) == "Vector3" then scale else Vector3.one * (scale or 1)
 	local m = Instance.new("Model")
 	m.Name = name
-	for _, template in (map :: any)[name] do
+	for _, template in list do
 		local suffix = string.match(template.Name, "_(.+)$") :: string
 		if only and not only[suffix] then
 			continue
@@ -116,39 +133,60 @@ function ModelLib.prop(name: string, base: CFrame, colors: { [string]: Color3 },
 	return m
 end
 
+-- The clothes of an outfit together with the plain black ones under it. A piece is called Wear_<model>_<slot> or Wear_<model>_<slot>_<surface>
+export type Cloth = { template: MeshPart, slot: string, surface: string }
+function ModelLib.clothes(skin: any): { Cloth }
+	local list: { Cloth }, own: { [string]: boolean } = {}, {}
+	for _, model in { skin.model, Skins.Base } do
+		for _, template in ModelLib.family("Wear_" .. model) do
+			local slot, surface = string.match(template.Name, "^%a+_%a+_(%a+)_?(%a*)")
+			if model == skin.model then
+				own[slot :: string] = true
+			elseif (skin.bare and slot == "Neck") or (own[slot :: string] and (slot == "ArmU" or slot == "ArmL")) then
+				continue
+			end
+			table.insert(list, { template = template, slot = slot :: string, surface = surface :: string })
+		end
+	end
+	return list
+end
+-- Surfaces: cloth, M metal, G glows, S fur. Small things throw no shadow, that saves a lot.
+function ModelLib.surface(part: BasePart, surface: string)
+	part.CastShadow = surface == ""
+	if surface == "G" then
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.new(0.82, 0.82, 0.82) -- glows softly and doesn't burn out
+	elseif surface == "M" then
+		part.Material, part.Reflectance = Enum.Material.SmoothPlastic, 0.12
+	else
+		part.Material = if surface == "S" then Enum.Material.SmoothPlastic else Enum.Material.Fabric
+	end
+end
+
 -- A plain person in an outfit. For statues, targets and avatars that could not be loaded.
+local v3 = Vector3.new
 local FIGURE = {
-	Torso = { Vector3.new(0, 3.2, 0) }, Neck = { Vector3.new(0, 3.2, 0) }, Cape = { Vector3.new(0, 3.2, 0) }, Gems = { Vector3.new(0, 3.2, 0) }, Back = { Vector3.new(0, 3.2, 0) },
-	Hips = { Vector3.new(0, 2.2, 0) }, Tail = { Vector3.new(0, 2.2, 0) }, ArmU = { Vector3.new(1.45, 3.42, 0), Vector3.new(-1.45, 3.42, 0) }, ArmL = { Vector3.new(1.45, 2.4, 0), Vector3.new(-1.45, 2.4, 0) },
-	LegU = { Vector3.new(0.5, 1.45, 0), Vector3.new(-0.5, 1.45, 0) }, LegL = { Vector3.new(0.5, 0.75, 0), Vector3.new(-0.5, 0.75, 0) }, Foot = { Vector3.new(0.5, 0, 0), Vector3.new(-0.5, 0, 0) },
-	Head = { Vector3.new(0, 4.6, 0) }, Crown = { Vector3.new(0, 5, 0) },
+	Torso = { v3(0, 3.2, 0) }, Neck = { v3(0, 3.2, 0) }, Cape = { v3(0, 3.2, 0) }, Ring = { v3(0, 3.2, 0) }, Float = { v3(0, 3.2, 0) }, Hips = { v3(0, 2.2, 0) }, Tail = { v3(0, 2.2, 0) },
+	ArmU = { v3(1.45, 3.42, 0), v3(-1.45, 3.42, 0) }, ArmL = { v3(1.45, 2.4, 0), v3(-1.45, 2.4, 0) }, ArmUL = { v3(1.45, 3.42, 0) }, ArmLL = { v3(1.45, 2.4, 0) }, ArmUR = { v3(-1.45, 3.42, 0) }, ArmLR = { v3(-1.45, 2.4, 0) },
+	LegU = { v3(0.5, 1.45, 0), v3(-0.5, 1.45, 0) }, LegL = { v3(0.5, 0.75, 0), v3(-0.5, 0.75, 0) }, Foot = { v3(0.5, 0, 0), v3(-0.5, 0, 0) },
+	Hood = { v3(0, 4.6, 0) }, Halo = { v3(0, 4.6, 0) }, Crown = { v3(0, 4.6, 0) },
 } :: { [string]: { Vector3 } }
 function ModelLib.figure(id: string): Model
 	local m = Instance.new("Model")
-	local s = Skins.Players[id] or Skins.Players.recruit
-	local function add(template: MeshPart, at: Vector3, turned: boolean)
+	local s = Skins.Players[id] or Skins.Players.blazer
+	local function add(template: MeshPart, at: Vector3, turned: boolean): BasePart
 		local part = template:Clone()
 		part.CFrame = HALF * CFrame.new(at) * (if turned then HALF else CFrame.identity) * CFrame.new(template:GetAttribute("Middle") :: Vector3)
-		local zone = string.match(template.Name, "^Fit_.*_(%a)$")
-		if zone then
-			part.Color = s[zone] or part.Color
-		end
-		if zone == "G" or string.find(template.Name, "_Gems$") then
-			part.Material = Enum.Material.Neon
-			part.Color = if zone then part.Color:Lerp(Color3.new(), 0.18) else s.gem
-		end
 		part.Parent = m
+		return part
 	end
-	add(assets():WaitForChild("Wear_Man_Head") :: MeshPart, Vector3.new(0, 4.6, 0), false)
+	add(assets():WaitForChild("Wear_Man_Head") :: MeshPart, v3(0, 4.6, 0), false)
 	for side = -1, 1, 2 do
-		add(assets():WaitForChild("Wear_Man_Hand") :: MeshPart, Vector3.new(side * 1.45, 1.72, 0), false)
+		add(assets():WaitForChild("Wear_Man_Hand") :: MeshPart, v3(side * 1.45, 1.72, 0), false)
 	end
-	for _, template in assets():GetChildren() do
-		local kind, model, slot = string.match(template.Name, "^(%a+)_(%a+)_(%a+)")
-		if (kind == "Fit" or kind == "Wear") and model == s.model then
-			for i, at in FIGURE[slot :: string] do
-				add(template :: MeshPart, at, i == 2 and string.sub(slot :: string, 1, 3) == "Arm")
-			end
+	for _, piece in ModelLib.clothes(s) do
+		for i, at in FIGURE[piece.slot] do
+			ModelLib.surface(add(piece.template, at, i == 2 and string.sub(piece.slot, 1, 3) == "Arm"), piece.surface)
 		end
 	end
 	m.Name = id

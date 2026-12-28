@@ -19,9 +19,9 @@ Skins.Rifles = {
 	void = { body = hex("1d1430"), metal = hex("2b2140"), scope = hex("140e22"), accent = hex("3d2a66"), lens = hex("c77bff"), extra = { "Void_Extra", hex("6a3fd0") }, glow = { "Void_Glow", hex("c46bff") }, muzzle = false },
 	dragon = { body = hex("7d1420"), metal = hex("2a1a20"), scope = hex("1c1216"), accent = hex("3a1015"), lens = hex("ffb347"), extra = { "Dragon_Extra", hex("c8202e") }, glow = { "Dragon_Glow", hex("ff9a2e") }, muzzle = false },
 	-- only in special offers
-	ember = { body = hex("2b1a16"), metal = hex("d9921f"), scope = hex("1f1310"), accent = hex("d9921f"), lens = hex("fff0a0"), extra = { "Dragon_Extra", hex("f0a62a") }, glow = { "Dragon_Glow", hex("ff7a1e") }, muzzle = false },
+	ember = { body = hex("211a20"), metal = hex("4a3840"), scope = hex("171216"), accent = hex("8e1c2c"), lens = hex("ff6a78"), extra = { "Dragon_Extra", hex("b3243a") }, glow = { "Dragon_Glow", hex("ff2b3c") }, muzzle = false },
 	violet = { body = hex("f1eafb"), metal = hex("4a3670"), scope = hex("2a1c45"), accent = hex("a56bff"), lens = hex("ff9df5"), extra = { "Void_Extra", hex("b98aff") }, glow = { "Void_Glow", hex("e04dff") }, muzzle = false },
-	tempest = { body = hex("223a6e"), metal = hex("dfe8f7"), scope = hex("16264a"), accent = hex("dfe8f7"), lens = hex("9ff0ff"), extra = { "Cyber_Extra", hex("e9f0fb") }, glow = { "Cyber_Glow", hex("4fc8ff") }, muzzle = false },
+	tempest = { body = hex("f3efe8"), metal = hex("d9b26a"), scope = hex("3b3329"), accent = hex("d9b26a"), lens = hex("ffe9b0"), extra = { "Cyber_Extra", hex("e6c98c") }, glow = { "Cyber_Glow", hex("ffcf78") }, muzzle = false },
 } :: { [string]: any }
 
 -- number of the model, case, tip, glow
@@ -38,26 +38,28 @@ Skins.Bullets = {
 	phoenix = { 10, hex("ff7a2a"), hex("fff0c0"), hex("ffc21f") },
 	glacier = { 11, hex("5fb2e8"), hex("dff6ff"), hex("8ff0ff") },
 	abyss = { 12, hex("241a3d"), hex("7d4be0"), hex("d07bff") },
-	ember = { 9, hex("2b1a16"), hex("ffb02e"), hex("ff7a1e") },
+	ember = { 9, hex("211a20"), hex("a8223a"), hex("ff2b3c") },
 	violet = { 12, hex("f1eafb"), hex("b98aff"), hex("e04dff") },
-	tempest = { 11, hex("223a6e"), hex("e9f6ff"), hex("4fc8ff") },
+	tempest = { 11, hex("f3efe8"), hex("e6c98c"), hex("ffcf78") },
 } :: { [string]: any }
 
--- Outfits. model = clothes "Wear_<model>_...", they have their colours inside (tools/models/cloth.py).
--- A, B, G = colours of the extra things "Fit_<model>_..." (hats, wings, backpacks), G glows. helmet = hides hair and face things.
+-- Outfits. model = clothes "Wear_<model>_...", their colours are inside (tools/models/archive). Everybody wears the plain black
+-- things of "Wear_Noir" under them: sleeves, trousers, shoes, belt and the fur collar. An outfit with its own sleeves replaces those.
+-- bare: no fur collar. helmet = hides hair and face things. ring: middle (from the chest) of a ring that floats around the body.
+Skins.Base = "Noir"
 Skins.Players = {
-	recruit = { model = "Recruit" },
-	ranger = { model = "Ranger", A = hex("7a4a2a"), B = hex("4b3524") },
-	polar = { model = "Polar", A = hex("4fa8ea"), B = hex("f4f8fc"), G = hex("ffb347"), helmet = true },
-	ronin = { model = "Ronin", A = hex("9c2331"), B = hex("2b2b36"), helmet = true },
-	astro = { model = "Astro", A = hex("f2f5fa"), B = hex("ff8a1f"), G = hex("4fd8ff"), helmet = true },
-	shadow = { model = "Shadow", B = hex("6a3fd0") },
-	agent = { model = "Agent" },
-	dragon = { model = "Dragon", A = hex("7d1420"), B = hex("f0d9a8"), G = hex("ff7a1f") },
+	blazer = { model = "Blazer" },
+	vest = { model = "Vest" },
+	pilgrim = { model = "Pilgrim", bare = true, helmet = true },
+	arcane = { model = "Arcane" },
+	ringwarden = { model = "Ringwarden" },
+	bloodletter = { model = "Bloodletter" },
+	clockwork = { model = "Clockwork" },
+	cascade = { model = "Cascade" },
 	-- only in special offers
-	ember = { model = "Ember", hats = true },
-	violet = { model = "Violet", hats = true },
-	tempest = { model = "Tempest", hats = true, gem = hex("5fe0ff") },
+	ember = { model = "Regent", bare = true },
+	violet = { model = "Reaper", bare = true, helmet = true },
+	tempest = { model = "Judge", bare = true, helmet = true },
 } :: { [string]: any }
 
 -- hot, main, deep colour. What they do: client/Auras.luau
@@ -70,9 +72,9 @@ Skins.Auras = {
 	angel = { hex("ffffff"), hex("ffe9a0"), hex("ffb52e") },
 	galaxy = { hex("ffe6ff"), hex("d05cff"), hex("5a2fe0") },
 	king = { hex("fffbd0"), hex("ffb01e"), hex("ff4a1a") },
-	ember = { hex("fffbd8"), hex("ff9a1e"), hex("ff4a0a") },
+	ember = { hex("ffd9d2"), hex("ff2b3c"), hex("8a0a1c") },
 	violet = { hex("fff0ff"), hex("c84dff"), hex("7a1fff") },
-	tempest = { hex("ffffff"), hex("4fc8ff"), hex("1f6bff") },
+	tempest = { hex("ffffff"), hex("ffdc9a"), hex("d9962e") },
 } :: { [string]: { Color3 } }
 
 -- Special offers for Robux: everything in one set. Prices and pass numbers: Shared/Offers.luau

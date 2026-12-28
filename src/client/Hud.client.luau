@@ -21,7 +21,7 @@ local player = Players.LocalPlayer
 local hex = Color3.fromHex
 local make = Kit.make
 Art.load()
-require(script.Parent:WaitForChild("Avatar")).load()
+task.spawn(require(script.Parent:WaitForChild("Avatar")).load) -- Roblox takes a few seconds for it, nobody waits
 
 local gui = make("ScreenGui", { Name = "Hud", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 5 }, player:WaitForChild("PlayerGui"))
 local function fit()
@@ -240,8 +240,14 @@ local function refresh()
 	end
 	if State.Equipped.Bullets ~= shownBullet then
 		shownBullet = State.Equipped.Bullets
-		bulletModel:ClearAllChildren()
-		Models.show(bulletModel, Models.of("Bullets", shownBullet), UDim2.fromOffset(92, 68), UDim2.new(0.5, 0, 0, 44), "match", 0, -25)
+		local id = shownBullet
+		task.spawn(function() -- the model may still be on its way
+			local model = Models.of("Bullets", id)
+			if id == shownBullet then
+				bulletModel:ClearAllChildren()
+				Models.show(bulletModel, model, UDim2.fromOffset(92, 68), UDim2.new(0.5, 0, 0, 44), "match", 0, -25)
+			end
+		end)
 	end
 end
 State.Changed:Connect(refresh)
@@ -283,6 +289,8 @@ show()
 if player:GetAttribute("Map") then
 	whereAmI()
 end
+
+player:SetAttribute("BootHud", true)
 
 -- Score, players and clock of the match, straight from the server
 local matches = ReplicatedStorage:WaitForChild("Matches")

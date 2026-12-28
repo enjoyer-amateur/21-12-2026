@@ -6,10 +6,16 @@ return {
 	SoloRounds = 2, -- alone against the training bots
 	SwapAfter = 3, -- the teams change sides after round 3
 	PlanTime = if Test.On then 6 else 9, -- look at the map, nobody can walk or shoot
-	RoundTime = 180, -- 3:00 on the clock
-	ZoneWait = 30, -- the zone starts to close at 2:30
-	ZoneStop = 160, -- and stands still at 0:20
-	ZoneSize = 26, -- radius at the end, in studs
+	RoundTime = 240, -- 4:00 on the clock
+	ZoneWait = 60, -- the zone starts to close at 3:00
+	ZoneStop = 220, -- and stands still at 0:20
+	-- radius of the last circle, in studs. Measured: it always holds about a quarter of the ground you can walk on (tools/maps/zones.py)
+	ZoneSize = {
+		["Oil Rig"] = 90, ["Hydro Dam"] = 125, ["Airport"] = 130, ["Rocket Base"] = 125, ["Rail Yard"] = 125, ["Cargo Ship"] = 75, ["Frost Valley"] = 130,
+	} :: { [string]: number },
+	-- the oil rig and the cargo ship are much smaller than the other maps: there the zone starts at 2:00
+	ZoneSmall = { ["Oil Rig"] = true, ["Cargo Ship"] = true } :: { [string]: boolean },
+	ZoneWaitSmall = 120,
 	ZoneOut = 8, -- seconds you survive outside
 	RoundEndTime = 4,
 	ResultTime = 11,

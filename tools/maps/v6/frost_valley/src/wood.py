@@ -49,6 +49,7 @@ def cabin(m,w,d,h,sides,parts,trim='#5f7f6a',wood='#94633c',seed=1):
             [Bx(s*5.4,0,0,1,10,2.2,trim) for s in(-1,1)]; Bx(0,10,0,12.4,1,2.3,trim); Bx(0,-.6,-2.0,11.4,.85,3.4,'#8b95a3','C',.12); q=T@np.array([0,0,-2.5])+np.array([px,0,pz]); Bx(0,10.9,-2.2,13.2,.35,3.4,sh(wood,.8)); snowcap(m,q[0],11.2,q[2],13.4,3.8,.7,T,i+seed); [m.bar(tuple(T@np.array([s*5.8,8.6,-1.0])+np.array([px,0,pz])),tuple(T@np.array([s*5.8,10.9,-3.4])+np.array([px,0,pz])),.45,sh(wood,1.05),'W') for s in(-1,1)]
             Bx(4.0,7.6,-1.5,.75,1.2,.75,'#ffd68c','G',.05); Bx(4.0,8.8,-1.5,1.1,.25,1.1,DK,'R',.05); Bx(4.0,9.0,-1.1,.18,.18,1.0,DK,'R',.03)
         if k=='W': Bx(0,3.1,0,ln,.5,2.3,trim); Bx(0,7.7,0,ln,.5,2.3,trim); [Bx(-ln/2+ln*j/4,3.4,0,.45,4.5,1.7,trim) for j in range(1,4)]; q=T@np.array([0,0,-1.2])+np.array([px,0,pz]); snowcap(m,q[0],3.58,q[2],ln,.9,.3,T,i)
+        if k=='H': [(Bx(s*(ln/4+2),3.1,0,ln/2-4,.5,2.3,trim),Bx(s*(ln/4+2),7.7,0,ln/2-4,.5,2.3,trim),Bx(s*4.1,3.1,0,.5,5.1,2.3,trim),Bx(s*(ln/4+2),3.4,0,.4,4.5,1.7,trim)) for s in(-1,1)]
         if k=='B': [Bx(s*1.55,2.9,0,.5,3.4,2.2,trim) for s in(-1,1)]; Bx(0,2.7,0,4,.5,2.3,trim); Bx(0,5.9,0,4,.5,2.3,trim)
     m.box(0,h,0,w+.5,.6,d+.5,sh(wood,.9),.08,zone='W')
     for x in np.linspace(-w/2+4,w/2-4,4): m.box(x,h-.9,0,.9,.9,d-2.6,sh(wood,.66),.08,zone='W') # ceiling beams
@@ -64,15 +65,16 @@ def cabin(m,w,d,h,sides,parts,trim='#5f7f6a',wood='#94633c',seed=1):
         for j in range(6): x=-w/2-.4+(w+.8)*j/5; m.box(x,top-ri-.35,s*(run-1.2),.6,.7,2.6,LOG2,.08,T,'W')
         for j in range(7): x=-w/2+w*(j+.5)/7+r_.uniform(-1,1); l=r_.uniform(.9,2.4); m.lathe([(0,-l),(.18,0),(0,0)],'#cfe6f6',5,(x,top-ri-.1,s*(run+.15)),zone='I')
     snowroof(m,w+4,run,ri,top+.12,seed)
-    cx_,cz=w*.28,-d*.18; H0=h+.3; N=int((g+3)/1.5)+1
+    cx_,cz=P2.chim(w,d,sides); H0=h+.3; N=int((g+3)/1.5)+1
     for i in range(N):
         for a,(x,z) in enumerate(((-.8,-.85),(.8,-.85),(.8,.85),(-.8,.85))): f=.93 if (i+a)%2 else 1.05; m.box(cx_+x*f,H0+i*1.5,cz+z,1.75,1.45,1.75,sh(('#8d8f96','#7d828c','#9a9893')[(i*3+a)%3],r_.uniform(.9,1.08)),.2,zone='K')
     y=H0+N*1.5; m.box(cx_,y,cz,4.2,.6,4.2,'#6b7079',.12,zone='K'); [m.box(cx_+a*1.35,y+.6,cz,.6,1.1,3.2,'#5d626b',.1,zone='K') for a in(-1,1)]; m.box(cx_,y+1.7,cz,4,.4,4,'#6b7079',.1,zone='K'); snowcap(m,cx_,y+2.05,cz,4.1,4.1,.7)
     # floor: broad boards
     b=6; ww=(d-1.4)/b
+    m.box(0,-.25,0,w-1.4,.32,d-1.4,'#3a2a1e',.02,zone='W') # dark under the boards, otherwise the snow shines through the gaps
     for i in range(b): m.box(0,-.4,-d/2+.7+ww*(i+.5),w-1.4,.52,ww-.06,sh('#a87a4d',.9+.1*((i*5)%3)),.03,zone='W')
 import kit as K, props2 as P2
-CB={'34x26x11DWDW':('#4f7d6b','#94633c'),'30x24x11WDWD':('#b34a3a','#8a5a38'),'36x26x12DBDW':('#c08a3a','#9a6a42'),'30x24x11WDBD':('#4b6f96','#8f6240'),'28x24x11DWDB':('#a84b3c','#96683f'),'28x24x11DBDW':('#4b6f96','#8a5a38')}
+CB={'34x26x11DHDW':('#4f7d6b','#94633c'),'30x24x11HDWD':('#b34a3a','#8a5a38'),'36x26x12DBDH':('#c08a3a','#9a6a42'),'30x24x11HDBD':('#4b6f96','#8f6240'),'28x24x11DHDB':('#a84b3c','#96683f'),'28x24x11DBDH':('#4b6f96','#8a5a38')}
 for n,(tr,wd) in CB.items():
     a=n[:-4].split('x'); w_,d_,h_=map(int,a); si=n[-4:]
     MAKE['Cabin'+n]=mk(lambda m,w_=w_,d_=d_,h_=h_,si=si,tr=tr,wd=wd:cabin(m,w_,d_,h_,si,P2._H(0,0,w_,d_,h_,0,0,si,'wood','roof',10,1.4),tr,wd,w_+h_),dist=6,k=.55)

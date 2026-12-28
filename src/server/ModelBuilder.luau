@@ -5,6 +5,9 @@ local AssetService = game:GetService("AssetService")
 local EncodingService = game:GetService("EncodingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ModelLib = require(Shared:WaitForChild("ModelLib"))
+local Skins = require(Shared:WaitForChild("Skins")) :: any
 local Data = script.Parent.ModelData
 -- Surfaces of the buildings and the landscape. Their colours are inside the model, the material adds the grain.
 local M = Enum.Material
@@ -140,32 +143,78 @@ local function build(raw: buffer, row: any, precise: boolean?): MeshPart
 end
 
 Builder.piece = build
+-- Roblox needs about 20 ms for every model, no matter how small. So the order counts:
+-- 1 the lobby itself, 2 what stands near the start (crates, special offers), 3 everything else while people already play.
+local FIRST = { Wear_Man = true } :: { [string]: boolean }
+local SOON = { ["Wear_" .. Skins.Base] = true } :: { [string]: boolean } -- the clothes of the special offers and what everybody wears under them
+for _, set in Skins.Sets do
+	SOON["Wear_" .. Skins.Players[set].model] = true
+end
+local function rank(name: string, family: string): number
+	if FIRST[family] then
+		return 1
+	end
+	local kind = string.match(family, "^%a+") :: string
+	if kind == "Crate" or kind == "HandL" or kind == "HandR" then
+		return 2
+	elseif kind == "Zone" then
+		return 2
+	elseif kind == "Wear" then
+		return if SOON[family] then 2 else 3
+	elseif kind == "Rifle" then
+		return if string.find(name, "^Rifle_Base") then 2 else 3
+	elseif kind == "Bullet" then
+		return 3
+	end
+	return 1
+end
+
+-- Starts the work and comes back at once. Whoever needs a thing waits for it (ModelLib.family).
 function Builder.build(): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "ModelAssets"
 	local raw, index = Builder.read(Data)
-	local problems, open, rest = 0, #index.Meshes, os.clock()
+	local groups: { { any } } = { {}, {}, {} }
+	local counts: { [string]: number } = {}
 	for _, row in index.Meshes do
-		if os.clock() - rest > 0.03 then -- let the server breathe
-			task.wait()
-			rest = os.clock()
-		end
-		task.spawn(function() -- all at once, waiting for each one would take seconds
-			local ok, part = pcall(build, raw, row)
-			if ok then
-				part.Parent = folder
-			else
-				problems += 1
-				warn("Model " .. row[1] .. " could not be built: " .. tostring(part))
-			end
-			open -= 1
-		end)
+		local family = ModelLib.familyOf(row[1])
+		counts[family] = (counts[family] or 0) + 1
+		table.insert(groups[rank(row[1], family)], row)
 	end
-	while open > 0 do
-		task.wait()
+	for family, count in counts do
+		folder:SetAttribute("N_" .. family, count)
 	end
-	folder:SetAttribute("Count", #index.Meshes - problems)
+	folder:SetAttribute("Count", #index.Meshes)
 	folder.Parent = ReplicatedStorage
+	task.spawn(function()
+		for number, group in groups do
+			local open, rest = #group, os.clock()
+			for _, row in group do
+				if os.clock() - rest > (if number == 1 then 0.1 else 0.012) then -- let the server breathe
+					task.wait()
+					rest = os.clock()
+				end
+				task.spawn(function() -- all at once, waiting for each one would take longer
+					local ok, part = pcall(build, raw, row)
+					if ok then
+						part.Parent = folder
+					else
+						warn("Model " .. row[1] .. " could not be built: " .. tostring(part))
+						local family = "N_" .. ModelLib.familyOf(row[1])
+						folder:SetAttribute(family, (folder:GetAttribute(family) :: number) - 1) -- nobody waits for it for ever
+					end
+					open -= 1
+				end)
+			end
+			while open > 0 do
+				if number == 1 then
+					workspace:SetAttribute("BootStep", 0.9 * (1 - open / #group))
+				end
+				task.wait()
+			end
+			workspace:SetAttribute("BootGroup", number)
+		end
+	end)
 	return folder
 end
 

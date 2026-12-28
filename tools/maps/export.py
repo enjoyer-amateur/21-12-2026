@@ -18,6 +18,7 @@ def one(m,back_):
     L.append("\tAreas = { "+", ".join(f"{{ {lua(n)}, {f(x)}, {f(z)} }}" for n,x,z in m.areas)+" },")
     L.append("\tRoutes = { "+", ".join(lua(r[0]) for r in m.routes)+" }, Tip = "+lua(m.text[0])+",")
     L.append("\tWater = { "+", ".join("{ "+", ".join(map(f,w))+" }" for w in getattr(m,'water',[]))+" },")
+    import terra; L.append("\tFills = { "+", ".join("{ "+", ".join(map(f,(*w[:7],terra.MATS.index(w[7])+1)))+" }" for w in getattr(m,'fills',[]))+" }, -- ground over a tunnel: middle, size, turn, material")
     X=m.X; mo=[q for q in X if q['s']=='mod']; names=sorted({q['m'] for q in mo}|({back_} if back_ else set()))
     L.append("\tNames = { "+", ".join(map(lua,names))+" },"); row=[]
     for q in mo:

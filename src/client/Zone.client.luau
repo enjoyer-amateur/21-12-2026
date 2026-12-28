@@ -1,7 +1,6 @@
 --!strict
---!native
--- The zone wall: how it looks, and that you can't walk out through it. The server counts who is outside (Match.luau).
-local AssetService = game:GetService("AssetService")
+-- The zone wall: one big round see-through wall. It cuts straight through everything that stands in its way.
+-- Here: how it looks, and that you can't walk out through it. The server counts who is outside (Match.luau).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,10 +10,10 @@ local Kit = require(UI:WaitForChild("Kit"))
 local FX = require(UI:WaitForChild("FX"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Windows = require(UI:WaitForChild("Windows"))
-local Effects = require(script.Parent:WaitForChild("Effects"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MapBuilder = require(Shared:WaitForChild("Maps"):WaitForChild("MapBuilder"))
+local ModelLib = require(Shared:WaitForChild("ModelLib"))
 local Zone = require(Shared:WaitForChild("Zone"))
 local matches = ReplicatedStorage:WaitForChild("Matches")
 local player = Players.LocalPlayer
@@ -23,134 +22,34 @@ while not Windows.isReady() do
 	task.wait()
 end
 
-local COUNT, ARCS = 44, 16 -- glass panels, pieces of the honeycomb
-local HIGH = 170 -- studs, the wall is brightest in the middle (at the height of the ground)
-local CALM, MOVE, LAST = hex("4fb4ff"), hex("a55cff"), hex("ff3d78") -- waits, moves, last seconds
+local COLOR = hex("a55cff") -- the same on every map, all the time (and on the minimap)
+local HIGH = 640 -- studs, half of it is under the ground: no hill and no tower is higher than the wall
+local CLEAR = 0.84 -- how much you see through it
 
--- Honeycomb, drawn once. Bright lines with a soft glow, fades to the top and to the bottom, repeats sideways.
-local comb: Content? = nil
-local function honeycomb(): Content?
-	if comb then
-		return comb
-	end
-	local ok, problem = pcall(function()
-		local w, h = 256, 512
-		local across = 6 -- cells in one picture
-		local a = w / across -- width of a cell
-		local row = h / 12 -- height of a row (close to a regular honeycomb)
-		local pixels = buffer.create(w * h * 4)
-		for y = 0, h - 1 do
-			local v = math.abs(y + 0.5 - h / 2) / (h / 2)
-			local fade = (1 - v) ^ 1.5
-			for x = 0, w - 1 do
-				local best, second = math.huge, math.huge
-				local n = math.floor(y / row)
-				for r = n - 1, n + 1 do
-					local shift = if r % 2 == 0 then 0 else 0.5
-					local c = math.floor(x / a - shift + 0.5)
-					for q = c - 1, c + 1 do
-						local dx, dy = x - (q + shift) * a, (y - (r + 0.5) * row) * 0.8660254 * a / row
-						local d = math.sqrt(dx * dx + dy * dy)
-						if d < best then
-							best, second = d, best
-						elseif d < second then
-							second = d
-						end
-					end
-				end
-				local gap = second - best -- 0 on the line between two cells
-				local alpha = (math.clamp(1 - gap / 2.4, 0, 1) * 0.9 + math.clamp(1 - gap / 17, 0, 1) ^ 2 * 0.36 + 0.05) * fade
-				buffer.writeu32(pixels, (y * w + x) * 4, 16777215 + math.floor(math.min(alpha, 1) * 255) * 16777216)
-			end
-			if y % 64 == 63 then
-				task.wait()
-			end
-		end
-		local picture = AssetService:CreateEditableImage({ Size = Vector2.new(w, h) })
-		picture:WritePixelsBuffer(Vector2.zero, Vector2.new(w, h), pixels)
-		comb = Content.fromObject(picture)
-	end)
-	if not ok then
-		warn("Zone picture: " .. tostring(problem))
-	end
-	return comb
-end
-
-type Wall = {
-	folder: Folder, index: number, panels: { Part }, points: { Attachment }, beams: { Beam }, waves: { Beam },
-	feet: { Attachment }, heights: { number }, line: { Beam }, lamps: { PointLight }, sparks: { Part }, emitters: { ParticleEmitter }, hum: Sound, at: number, shown: number,
-}
+type Wall = { folder: Folder, index: number, round: MeshPart, lamps: { PointLight }, spots: { Part }, hum: Sound }
 local wall: Wall? = nil
-local function part(parent: Instance): Part
-	local p = Instance.new("Part")
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.Transparency = 1
-	p.Parent = parent
-	return p
-end
 local function build(index: number): Wall
 	local folder = Instance.new("Folder")
 	folder.Name = "Zone"
-	local hub = part(folder) -- carries all points
-	hub.Size = Vector3.one
-	hub.CFrame = CFrame.new(MapBuilder.origin(index))
-	local function point(): Attachment
-		local a = Instance.new("Attachment")
-		a.Parent = hub
-		return a
-	end
-	local w: Wall = { folder = folder, index = index, panels = {}, points = {}, beams = {}, waves = {}, feet = {}, heights = {}, line = {}, lamps = {}, sparks = {}, emitters = {}, hum = nil :: any, at = 0, shown = 0 }
-	for i = 1, COUNT do
-		local p = part(folder)
-		p.Material = Enum.Material.Neon
-		p.Transparency = 0.9
-		w.panels[i] = p
-		w.feet[i] = point()
-		w.heights[i] = 0
-	end
-	for i = 1, ARCS do
-		w.points[i] = point()
-	end
-	local picture = honeycomb()
-	for i = 1, ARCS do
-		for layer = 1, 2 do
-			local b = Instance.new("Beam")
-			b.Attachment0, b.Attachment1 = w.points[i], w.points[i % ARCS + 1]
-			b.FaceCamera, b.Segments = false, 10
-			b.Width0, b.Width1 = HIGH, HIGH
-			b.LightInfluence, b.LightEmission, b.Brightness = 0, 0.7, if layer == 1 then 1.7 else 1.1
-			b.TextureMode = Enum.TextureMode.Static
-			b.TextureLength = if layer == 1 then 86 else 210
-			b.TextureSpeed = if layer == 1 then 0.03 else -0.05
-			b.Transparency = NumberSequence.new(if layer == 1 then 0.25 else 0.62)
-			if picture then
-				b.TextureContent = picture
-			end
-			b.Parent = folder
-			table.insert(if layer == 1 then w.beams else w.waves, b)
-		end
-	end
-	for i = 1, COUNT do -- the bright line where the wall touches the ground
-		local b = Instance.new("Beam")
-		b.Attachment0, b.Attachment1 = w.feet[i], w.feet[i % COUNT + 1]
-		b.FaceCamera, b.Segments = true, 1
-		b.Width0, b.Width1 = 0.9, 0.9
-		b.LightInfluence, b.LightEmission, b.Brightness = 0, 1, 2.4
-		b.Transparency = NumberSequence.new(0.15)
-		b.Parent = folder
-		w.line[i] = b
-	end
-	for i = 1, 5 do -- light on the ground, always at the part of the wall next to you
-		local p = part(folder)
-		p.Size = Vector3.new(26, 0.4, 0.4)
+	local round = ModelLib.family("Zone")[1]:Clone() -- a round wall without top and bottom, made in tools/models/archive
+	round.Name = "Wall"
+	round.Material = Enum.Material.Neon
+	round.Color = COLOR
+	round.Transparency = 1
+	round.CastShadow = false
+	round.Parent = folder
+	local w: Wall = { folder = folder, index = index, round = round, lamps = {}, spots = {}, hum = nil :: any }
+	for i = 1, 3 do -- soft light on what stands next to the wall, always at the part of it that is next to you
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Transparency, p.Size = 1, Vector3.one
 		local light = Instance.new("PointLight")
-		light.Range, light.Brightness, light.Shadows = 34, 1.5, false
+		light.Range, light.Brightness, light.Shadows, light.Color = 30, 1.1, false, COLOR
 		light.Parent = p
-		w.lamps[i], w.sparks[i] = light, p
-		local n, k = NumberSequence.new, NumberSequenceKeypoint.new
-		w.emitters[i] = Effects.emitter(p, "glow", { Enabled = true, Rate = 13, LightEmission = 1, LightInfluence = 0, Brightness = 2, Lifetime = NumberRange.new(1.6, 3), Speed = NumberRange.new(3, 7), EmissionDirection = Enum.NormalId.Top, SpreadAngle = Vector2.new(5, 5), Size = n({ k(0, 0.12), k(0.3, 0.42), k(1, 0) }), Transparency = n({ k(0, 1), k(0.2, 0.15), k(1, 1) }) })
+		p.Parent = folder
+		w.lamps[i], w.spots[i] = light, p
 	end
-	w.hum = Sounds.loop("zone", w.sparks[3])
+	w.hum = Sounds.loop("zone", w.spots[2])
 	folder.Parent = workspace
 	return w
 end
@@ -161,66 +60,17 @@ local function floorAt(from: Vector3, far: number): RaycastResult?
 	return workspace:Raycast(from, Vector3.new(0, -far, 0), look)
 end
 
-local function move(w: Wall, x: number, z: number, r: number, color: Color3, power: number)
+local function move(w: Wall, x: number, z: number, r: number)
 	local origin = MapBuilder.origin(w.index)
 	local map = MapBuilder.Data[w.index]
-	local base = (map.Spawn.Y + map.SpawnRed.Y) / 2
-	local middle = origin + Vector3.new(x, base, z)
-	local wide = 2 * r * math.tan(math.pi / COUNT)
-	local frames = table.create(COUNT)
-	for i, p in w.panels do
-		local a = (i - 0.5) / COUNT * math.pi * 2
-		p.Size = Vector3.new(0.15, HIGH * 0.62, wide)
-		p.Color = color
-		p.Transparency = 0.915 - 0.03 * power + 0.018 * math.sin(os.clock() * 1.7 + i * 0.9)
-		frames[i] = CFrame.new(middle) * CFrame.Angles(0, -a, 0) * CFrame.new(r * math.cos(math.pi / COUNT), 0, 0)
-	end
-	workspace:BulkMoveTo(w.panels, frames, Enum.BulkMoveMode.FireCFrameChanged)
-	-- honeycomb: curved ribbons that stand upright. A ribbon leaves its point along X and is wide along Z.
-	local curve = 4 / 3 * math.tan(math.pi / ARCS / 2) * r
-	local tones = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.25), color)
-	for i, point in w.points do
-		local a = (i - 1) / ARCS * math.pi * 2
-		local out = Vector3.new(math.cos(a), 0, math.sin(a))
-		local along = Vector3.new(-math.sin(a), 0, math.cos(a))
-		point.CFrame = CFrame.fromMatrix(Vector3.new(x, base, z) + out * r, along, out, along:Cross(out))
-	end
-	for i, b in w.beams do
-		b.CurveSize0, b.CurveSize1 = curve, curve
-		b.Color = tones
-		local other = w.waves[i]
-		other.CurveSize0, other.CurveSize1 = curve, curve
-		other.Color = tones
-	end
-	-- foot line: a few new heights in every step
-	for _ = 1, 6 do
-		w.at = w.at % COUNT + 1
-		local a = (w.at - 1) / COUNT * math.pi * 2
-		local hit = floorAt(middle + Vector3.new(math.cos(a) * r, 70, math.sin(a) * r), 170)
-		w.heights[w.at] = if hit then hit.Position.Y - origin.Y + 0.25 else -500
-	end
-	local bright = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.45))
-	for i, foot in w.feet do
-		local a = (i - 1) / COUNT * math.pi * 2
-		foot.Position = Vector3.new(x + math.cos(a) * r, w.heights[i], z + math.sin(a) * r)
-	end
-	for i, b in w.line do
-		local h, g = w.heights[i], w.heights[i % COUNT + 1]
-		b.Enabled = math.abs(h - g) < 26 and h > -400
-		b.Color = bright
-	end
-	-- light, sparks and sound at the nearest part
-	local eye = workspace.CurrentCamera.CFrame.Position - middle
-	local near = math.atan2(eye.Z, eye.X)
-	for i, p in w.sparks do
-		local a = near + (i - 3) * math.min(24 / r, 0.9)
-		local spot = middle + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
-		local k = math.floor((a / (math.pi * 2)) % 1 * COUNT + 0.5) % COUNT + 1
-		local y = if w.heights[k] > -400 then origin.Y + w.heights[k] else workspace.CurrentCamera.CFrame.Position.Y - 4
-		p.CFrame = CFrame.lookAlong(Vector3.new(spot.X, y + 2.5, spot.Z), Vector3.new(math.cos(a), 0, math.sin(a)))
-		w.lamps[i].Color = color
-		w.lamps[i].Brightness = 1.2 + 0.8 * power + 0.2 * math.sin(os.clock() * 2.2 + i)
-		w.emitters[i].Color = bright
+	local middle = origin + Vector3.new(x, (map.Spawn.Y + map.SpawnRed.Y) / 2, z)
+	w.round.Size = Vector3.new(r * 2, HIGH, r * 2)
+	w.round.CFrame = CFrame.new(middle)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local near = math.atan2(eye.Z - middle.Z, eye.X - middle.X)
+	for i, p in w.spots do
+		local a = near + (i - 2) * math.min(22 / r, 0.9)
+		p.CFrame = CFrame.new(middle.X + math.cos(a) * r, eye.Y - 1, middle.Z + math.sin(a) * r)
 	end
 end
 local function remove()
@@ -281,7 +131,7 @@ local function hold(index: number, x: number, z: number, r: number)
 	end
 end
 
-local wasMoving, clock = false, 0
+local wasMoving, shown = false, 0
 RunService.Heartbeat:Connect(function(dt)
 	local index = player:GetAttribute("Map") :: number?
 	local g = if index then matches:FindFirstChild(tostring(index)) else nil
@@ -304,7 +154,7 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	if not index or not g or not x then
 		remove()
-		inside, wasMoving = true, false
+		inside, wasMoving, shown = true, false, 0
 		return
 	end
 	local place = workspace:FindFirstChild("Maps") and workspace.Maps:FindFirstChild(tostring(index))
@@ -323,13 +173,8 @@ RunService.Heartbeat:Connect(function(dt)
 		Sounds.play("zone_go")
 	end
 	wasMoving = moving
-	clock += dt
-	if clock > 1 / 20 then -- the wall itself moves slowly
-		local w = wall :: Wall
-		w.shown = math.min(1, w.shown + clock)
-		clock = 0
-		local rest = (g:GetAttribute("Ends") or now) - now
-		local color = if moved <= 0 then CALM:Lerp(MOVE, math.clamp(1 - ((g:GetAttribute("ZoneBegin") or now) - now) / 4, 0, 1)) else MOVE:Lerp(LAST, math.clamp((moved - 0.6) / 0.35, 0, 1))
-		move(w, x, z, r, color, if moving then 1 elseif rest < 25 then 0.8 else 0)
-	end
+	shown = math.min(1, shown + dt)
+	local w = wall :: Wall
+	move(w, x, z, r)
+	w.round.Transparency = 1 - (1 - CLEAR + 0.02 * math.sin(os.clock() * 1.6)) * shown -- breathes a little
 end)

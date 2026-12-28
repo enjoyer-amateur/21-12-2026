@@ -323,6 +323,10 @@ function MapBuilder.ground(index: number, on: boolean)
 		terrain:WriteVoxels(Region3.new(corner, corner + Vector3.new(count * 4, layers * 4, deep * 4)), 4, materials, amounts)
 		task.wait()
 	end
+	-- a height map has no roofs: the ground over a tunnel is put on top of it. middle, size, turn, material
+	for _, f in map.Fills or {} do
+		terrain:FillBlock(CFrame.new(origin + Vector3.new(f[1], f[2], f[3])) * CFrame.Angles(0, math.rad(f[7]), 0), Vector3.new(f[4], f[5], f[6]), GROUND[f[8]])
+	end
 end
 
 function MapBuilder.water(index: number, on: boolean)

@@ -163,7 +163,7 @@ local function stand(kind: string, item: any, base: CFrame)
 			Effects.flames(around, { main:Lerp(WHITE, 0.75), main, main:Lerp(rare, 0.5) }, { power = 0.6 + tier * 0.45, size = 0.8 + tier * 0.12, front = 0.5, up = 5 })
 		end
 		Effects.idle(around, rare, 2 + tier * 1.5)
-		if item.id == "cyber" or item.id == "tempest" or item.id == "void" then
+		if item.id == "cyber" or item.id == "void" then
 			Effects.lightning(around, { WHITE, main }, 2, function()
 				local x0, x1, side = -4 + math.random() * 3, 1 + math.random() * 3.4, math.random() * 6.28
 				return function(q)
@@ -211,6 +211,9 @@ local function stand(kind: string, item: any, base: CFrame)
 	State.Changed:Connect(refresh)
 	refresh()
 end
+-- Every stand is a small job, the nearest first. They are made while the rest of the game loads and never hold it up.
+-- you = shows your own avatar, which Roblox sends a few seconds later. Until then the other stands have their turn.
+local jobs: { { at: Vector3, you: boolean?, run: () -> () } } = {}
 for _, kind in { "Rifles", "Bullets", "Players", "Auras" } do
 	local items = {}
 	for _, item in (Catalog :: any)[kind] do
@@ -225,13 +228,15 @@ for _, kind in { "Rifles", "Bullets", "Players", "Auras" } do
 	end)
 	for i, base in Config.stands(kind) do
 		if items[i] then
-			stand(kind, items[i], base)
+			table.insert(jobs, { at = base.Position, you = kind == "Players" or kind == "Auras", run = function()
+				stand(kind, items[i], base)
+			end })
 		end
 	end
 end
 
 -- Special offers: you, dressed in the whole set, burning, with the rifle over your head ------------------------
-for i, offer in State.Offers :: { any } do
+local function offerStand(i: number, offer: any)
 	local base = Config.Offers[i] * CFrame.new(0, 3, 0)
 	local c = Skins.Auras[offer.id]
 	local under = base * CFrame.new(0, -3.28 * 0.7, 0)
@@ -274,6 +279,36 @@ for i, offer in State.Offers :: { any } do
 	end
 	State.Changed:Connect(refresh)
 	refresh()
+end
+for i, offer in State.Offers :: { any } do
+	table.insert(jobs, { at = Config.Offers[i].Position, you = true, run = function()
+		offerStand(i, offer)
+	end })
+end
+do
+	local from = Config.Spawn.Position
+	table.sort(jobs, function(a, b)
+		return (a.at - from).Magnitude < (b.at - from).Magnitude
+	end)
+	task.spawn(function()
+		local begin = os.clock()
+		while #jobs > 0 do
+			local at = nil
+			for n, job in jobs do
+				if not job.you or Avatar.isReady() then
+					at = n
+					break
+				end
+			end
+			if at then
+				(table.remove(jobs, at) :: any).run()
+			end
+			if not at or os.clock() - begin > (if player:GetAttribute("Booted") then 0.004 else 0.02) then
+				task.wait()
+				begin = os.clock()
+			end
+		end
+	end)
 end
 
 -- Turning rays of light behind a thing, always towards you. studs: how wide, low: how see-through
@@ -627,3 +662,4 @@ RunService.Heartbeat:Connect(function()
 		end
 	end
 end)
+player:SetAttribute("BootLobby", 1)

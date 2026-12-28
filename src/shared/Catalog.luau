@@ -17,9 +17,9 @@ Catalog.Rifles = {
 	{ id = "cyber", name = "NEON PULSE", rarity = "Legendary", price = 15000 },
 	{ id = "void", name = "VOID REAPER", rarity = "Legendary", price = 18000 },
 	{ id = "dragon", name = "DRAGON FURY", rarity = "Mythic", gems = 700 },
-	{ id = "ember", name = "EMBER DRAGON", rarity = "Exclusive", set = "ember" },
+	{ id = "ember", name = "REGENT'S WRATH", rarity = "Exclusive", set = "ember" },
 	{ id = "violet", name = "VIOLET SCYTHE", rarity = "Exclusive", set = "violet" },
-	{ id = "tempest", name = "STORM RAIL", rarity = "Exclusive", set = "tempest" },
+	{ id = "tempest", name = "JUDGE'S VERDICT", rarity = "Exclusive", set = "tempest" },
 }
 Catalog.Bullets = {
 	{ id = "round", name = "BRASS", rarity = "Common", price = 0 },
@@ -34,24 +34,24 @@ Catalog.Bullets = {
 	{ id = "phoenix", name = "PHOENIX", rarity = "Legendary", price = 13000 },
 	{ id = "abyss", name = "ABYSS", rarity = "Mythic", gems = 550 },
 	{ id = "drake", name = "DRAGONFIRE", rarity = "Mythic", gems = 600 },
-	{ id = "ember", name = "EMBER", rarity = "Exclusive", set = "ember" },
+	{ id = "ember", name = "RED ECLIPSE", rarity = "Exclusive", set = "ember" },
 	{ id = "violet", name = "VIOLET", rarity = "Exclusive", set = "violet" },
-	{ id = "tempest", name = "STORM", rarity = "Exclusive", set = "tempest" },
+	{ id = "tempest", name = "HOLY LIGHT", rarity = "Exclusive", set = "tempest" },
 }
 -- Outfits are worn over the player's own avatar
 Catalog.Players = {
 	{ id = "none", name = "MY AVATAR", rarity = "Common", price = 0 },
-	{ id = "recruit", name = "RECRUIT", rarity = "Common", price = 400 },
-	{ id = "ranger", name = "RANGER", rarity = "Uncommon", price = 1000 },
-	{ id = "polar", name = "POLAR SCOUT", rarity = "Rare", price = 2600 },
-	{ id = "ronin", name = "RONIN", rarity = "Rare", price = 3200 },
-	{ id = "astro", name = "ASTRONAUT", rarity = "Epic", price = 6000 },
-	{ id = "shadow", name = "SHADOW", rarity = "Epic", price = 7000 },
-	{ id = "agent", name = "GOLD KING", rarity = "Legendary", price = 14000 },
-	{ id = "dragon", name = "DRAGON LORD", rarity = "Mythic", gems = 800 },
-	{ id = "ember", name = "EMBER LORD", rarity = "Exclusive", set = "ember" },
+	{ id = "blazer", name = "NIGHT BLAZER", rarity = "Common", price = 400 },
+	{ id = "vest", name = "MONARCH'S VEST", rarity = "Uncommon", price = 1000 },
+	{ id = "pilgrim", name = "VEILED PILGRIM", rarity = "Uncommon", price = 1400 },
+	{ id = "arcane", name = "ARCANE ATTIRE", rarity = "Rare", price = 2600 },
+	{ id = "ringwarden", name = "RINGWARDEN", rarity = "Rare", price = 3200 },
+	{ id = "bloodletter", name = "BLOODLETTER", rarity = "Rare", price = 3600 },
+	{ id = "clockwork", name = "CLOCKWORK NOBLE", rarity = "Epic", price = 6500 },
+	{ id = "cascade", name = "VOID CASCADE", rarity = "Epic", price = 7500 },
+	{ id = "ember", name = "OBLIVION REGENT", rarity = "Exclusive", set = "ember" },
 	{ id = "violet", name = "VIOLET REAPER", rarity = "Exclusive", set = "violet" },
-	{ id = "tempest", name = "STORM PRINCE", rarity = "Exclusive", set = "tempest" },
+	{ id = "tempest", name = "SERAPHIC JUDGE", rarity = "Exclusive", set = "tempest" },
 }
 Catalog.Auras = {
 	{ id = "none", name = "NO AURA", rarity = "Common", price = 0 },
@@ -63,9 +63,9 @@ Catalog.Auras = {
 	{ id = "angel", name = "ANGELIC", rarity = "Legendary", price = 20000 },
 	{ id = "galaxy", name = "GALAXY", rarity = "Legendary", price = 24000 },
 	{ id = "king", name = "SUN KING", rarity = "Mythic", gems = 900 },
-	{ id = "ember", name = "EMBER", rarity = "Exclusive", set = "ember" },
+	{ id = "ember", name = "RED ECLIPSE", rarity = "Exclusive", set = "ember" },
 	{ id = "violet", name = "VIOLET", rarity = "Exclusive", set = "violet" },
-	{ id = "tempest", name = "TEMPEST", rarity = "Exclusive", set = "tempest" },
+	{ id = "tempest", name = "HOLY LIGHT", rarity = "Exclusive", set = "tempest" },
 }
 Catalog.Coins = {
 	{ amount = 1000, robux = 49 }, { amount = 3000, robux = 129 }, { amount = 8000, robux = 299, tag = "POPULAR" }, { amount = 25000, robux = 799, tag = "BEST VALUE" },

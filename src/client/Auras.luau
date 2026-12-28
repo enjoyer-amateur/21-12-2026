@@ -28,7 +28,7 @@ local Recipes: { [string]: Recipe } = {
 	king = { flame = 1.3, size = 1.3, front = 0.8, sides = 0.1, flare = 0.62, horns = 1, floor = 1, halo = true, sun = true, stars = 16 },
 	ember = { flame = 1.6, size = 1.4, front = 1.4, sides = 0.05, flare = 0.58, horns = 1.5, floor = 1.6, stars = 20 },
 	violet = { flame = 1.5, size = 1.35, front = 1.3, sides = 0.05, flare = 0.6, horns = 0.8, swirl = 3, stars = 20 },
-	tempest = { flame = 1.4, size = 1.35, front = 1.2, sides = 0.05, flare = 0.6, horns = 1, swirl = 1, bolts = 5, stars = 16 },
+	tempest = { flame = 1.4, size = 1.35, front = 1.2, sides = 0.05, flare = 0.6, horns = 1, sun = true, stars = 20 },
 }
 
 type Flier = { weld: Weld, speed: number, start: number, radius: number, low: number, high: number, wave: number }

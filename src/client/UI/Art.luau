@@ -5,6 +5,7 @@ local AssetService = game:GetService("AssetService")
 local EncodingService = game:GetService("EncodingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Picture = require(script.Parent:WaitForChild("Picture"))
 local Data = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UIArt")
 local Index = require(Data:WaitForChild("Index")) :: any
 
@@ -87,41 +88,81 @@ function Art.texture(image: ImageLabel, name: string)
 	end
 end
 
--- Pictures of the maps, unpacked when they are needed the first time
-local maps: { [string]: Content } = {}
-local rawMaps: buffer? = nil
-function Art.map(image: ImageLabel, name: string)
-	if not maps[name] then
-		local folder = ReplicatedStorage.Shared:WaitForChild("MapPictures")
-		local index = (require :: any)(folder:WaitForChild("Index"))
-		local ok, problem = pcall(function()
-			if not rawMaps then
-				local text = {}
-				for i = 1, index.Files do
-					text[i] = (require :: any)(folder:WaitForChild("Data" .. i))
-				end
-				rawMaps = EncodingService:DecompressBuffer(EncodingService:Base64Decode(buffer.fromstring(table.concat(text))), Enum.CompressionAlgorithm.Zstd)
+-- Pictures of the maps (Shared/MapPictures, one file for each map), unpacked when they are needed.
+-- Cards and voting screens get them at half size, they stay in memory. The loading screen gets the full size, only one is kept.
+local small: { [string]: Content } = {}
+local large: { name: string, content: Content }? = nil
+local busy, urgent = false, 0
+local function unpackMap(name: string, half: boolean, first: boolean?): Content?
+	local file = ReplicatedStorage.Shared:WaitForChild("MapPictures"):WaitForChild((string.gsub(name, " ", "")), 10)
+	if not file then
+		warn("There is no picture of " .. name)
+		return nil
+	end
+	-- one after the other, the loading screen goes first
+	urgent += if first then 1 else 0
+	while busy or urgent > 0 and not first do
+		task.wait()
+	end
+	urgent -= if first then 1 else 0
+	local have = if half then small[name] else (if large and large.name == name then large.content else nil)
+	if have then
+		return have
+	end
+	busy = true
+	local begin = os.clock()
+	local ok, result = pcall(function()
+		local packed = (require :: any)(file)
+		local wide, high, pixels = Picture.unpack(packed, half, function()
+			if os.clock() - begin > (if first then 0.012 else 0.005) then -- never longer than this in one frame
+				task.wait()
+				begin = os.clock()
 			end
-			local raw = rawMaps :: buffer
-			local count, head = index.Width * index.Height, index.Colors * 3
-			local base = (table.find(index.Names, name) :: number - 1) * (count + head)
-			local colors = {}
-			for c = 0, index.Colors - 1 do
-				local at = base + c * 3
-				colors[c] = buffer.readu8(raw, at) + buffer.readu8(raw, at + 1) * 256 + buffer.readu8(raw, at + 2) * 65536 + 4278190080
-			end
-			local pixels = buffer.create(count * 4)
-			for i = 0, count - 1 do
-				buffer.writeu32(pixels, i * 4, colors[buffer.readu8(raw, base + head + i)])
-			end
-			maps[name] = toContent(index.Width, index.Height, pixels)
 		end)
-		if not ok then
-			warn("Map picture " .. name .. ": " .. tostring(problem))
-			return
+		return toContent(wide, high, pixels)
+	end)
+	busy = false
+	if not ok then
+		warn("Map picture " .. name .. ": " .. tostring(result))
+		return nil
+	end
+	if half then
+		small[name] = result
+	else
+		local old = large
+		large = { name = name, content = result }
+		if old then
+			task.delay(2, function()
+				(old.content.Object :: any):Destroy()
+			end)
 		end
 	end
-	image.ImageContent = maps[name]
+	return result
+end
+function Art.map(image: ImageLabel, name: string, full: boolean?)
+	image:SetAttribute("Map", name)
+	local function show(content: Content?)
+		if content and image:GetAttribute("Map") == name then
+			image.ImageContent = content
+		end
+	end
+	if full and large and large.name == name then
+		show(large.content)
+		return
+	end
+	if small[name] then
+		show(small[name])
+	end
+	if full or not small[name] then
+		task.spawn(function()
+			if not small[name] then
+				show(unpackMap(name, true, full))
+			end
+			if full then
+				show(unpackMap(name, false, true)) -- the sharp one comes a moment later
+			end
+		end)
+	end
 end
 
 return Art

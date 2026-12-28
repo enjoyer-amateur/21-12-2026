@@ -137,26 +137,39 @@ State.Changed:Connect(function()
 end)
 send()
 
--- Coats and capes swing: back when you run, up when you fall, a little wind when you stand. ------------------
+-- Coats and capes swing: back when you run, up when you fall, a little wind when you stand. Halos, cards and crystals hover. ------------------
 local RunService = game:GetService("RunService")
+local function alive(weld: Weld, list: { any }, i: number): boolean
+	if not weld.Parent then
+		table.remove(list, i)
+		return false
+	end
+	return weld:IsDescendantOf(game)
+end
 RunService.Heartbeat:Connect(function(dt)
 	local t, eye = os.clock(), workspace.CurrentCamera.CFrame.Position
 	local list = Outfits.Swinging
 	for i = #list, 1, -1 do
 		local s = list[i]
-		if not s.weld.Parent or not s.weld:IsDescendantOf(game) then
-			if not s.weld.Parent then
-				table.remove(list, i)
-			end
-		elseif (s.root.Position - eye).Magnitude < 130 then
+		if alive(s.weld, list, i) and (s.root.Position - eye).Magnitude < 130 then
 			local speed = s.root.CFrame:VectorToObjectSpace(s.root.AssemblyLinearVelocity)
-			local lean = math.clamp(-speed.Z * 0.032, -0.12, 0.62) + math.clamp(-speed.Y * 0.012, -0.05, 0.55)
-			local side = math.clamp(speed.X * 0.02, -0.3, 0.3)
-			local wind = math.sin(t * 1.7 + i) * 0.035 + math.sin(t * 3.1 + i * 2) * 0.018 + (if math.abs(speed.Z) > 4 then math.sin(t * 13 + i) * 0.05 else 0)
+			local lean = math.clamp(-speed.Z * 0.017, -0.1, 0.3) + math.clamp(-speed.Y * 0.008, -0.05, 0.3)
+			local side = math.clamp(speed.X * 0.012, -0.2, 0.2)
+			local w = t + s.start -- all pieces of one coat move together
+			local wind = math.sin(w * 1.7) * 0.025 + math.sin(w * 3.1) * 0.013 + (if math.abs(speed.Z) > 4 then math.sin(w * 13) * 0.03 else 0)
 			local q = math.min(1, dt * 7)
 			s.lean += (lean - s.lean) * q
 			s.side += (side - s.side) * q
-			s.weld.C0 = s.at * CFrame.new(s.pivot) * CFrame.Angles((s.lean + wind) * (if s.cape then 1.15 else 0.9) + 0.02, 0, s.side + wind * 0.4) * CFrame.new(s.middle - s.pivot)
+			local k = s.model:GetScale() / s.scale -- the persons on the stands are made bigger after they are dressed
+			s.weld.C0 = CFrame.new(s.at.Position * k) * s.at.Rotation * CFrame.new(s.pivot * k) * CFrame.Angles(s.lean + wind, 0, s.side + wind * 0.4) * CFrame.new((s.middle - s.pivot) * k)
+		end
+	end
+	local floating = Outfits.Hovering
+	for i = #floating, 1, -1 do
+		local s = floating[i]
+		if alive(s.weld, floating, i) and (s.root.Position - eye).Magnitude < 90 then
+			local k = s.model:GetScale() / s.scale
+			s.weld.C0 = s.at.Rotation + (s.at.Position + Vector3.new(0, math.sin((t + s.start) * 1.5) * s.far, 0)) * k
 		end
 	end
 	-- first person: the clothes fade together with your head
