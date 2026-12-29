@@ -82,11 +82,30 @@ local function apply(thing: Instance?, values: { [string]: any })
 	end
 end
 local air: Atmosphere, colour: ColorCorrectionEffect, rays: SunRaysEffect?
+-- What all maps share: the day sky and softer shine. The lobby has fog (server/Atmosphere)
+local DAY = { SkyboxBk = 6778646360, SkyboxDn = 6778658683, SkyboxFt = 6778648039, SkyboxLf = 6778649136, SkyboxRt = 6778650519, SkyboxUp = 6778658364 }
+local MAPS = {
+	light = { FogStart = 0, FogEnd = 100000, EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.4, ShadowSoftness = 0.25 },
+	sky = { SunAngularSize = 12, MoonAngularSize = 9, StarCount = 1500, CelestialBodiesShown = true } :: { [string]: any },
+	bloom = { Intensity = 0.35, Size = 18, Threshold = 1.7 },
+}
+for side, id in DAY do
+	MAPS.sky[side] = "rbxassetid://" .. string.format("%d", id)
+end
+local sky: Sky?, bloom: BloomEffect?
 local function lobbyLook() -- taken when the first match starts, then the server is surely ready
-	air = Lighting:WaitForChild("Atmosphere") :: Atmosphere
+	air = ReplicatedStorage:WaitForChild("MapAir") :: Atmosphere
 	colour = Lighting:WaitForChild("Colours") :: ColorCorrectionEffect
 	rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
-	keep(Lighting, { "ClockTime", "GeographicLatitude", "Brightness", "Ambient", "OutdoorAmbient", "ColorShift_Top" })
+	keep(Lighting, { "ClockTime", "GeographicLatitude", "Brightness", "Ambient", "OutdoorAmbient", "ColorShift_Top", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "ShadowSoftness", "FogColor", "FogStart", "FogEnd" })
+	sky = Lighting:FindFirstChildOfClass("Sky")
+	bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+	if sky then
+		keep(sky, { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp", "SunAngularSize", "MoonAngularSize", "StarCount", "CelestialBodiesShown" })
+	end
+	if bloom then
+		keep(bloom, { "Intensity", "Size", "Threshold" })
+	end
 	keep(air, { "Density", "Offset", "Color", "Decay", "Glare", "Haze" })
 	keep(colour, { "TintColor", "Saturation", "Contrast" })
 	if rays then
@@ -244,9 +263,16 @@ local function change()
 	local map = index and MapBuilder.Data[index]
 	local mood = map and Moods[map.Name]
 	land(mood)
+	if air then
+		air.Parent = if mood then Lighting else ReplicatedStorage
+	end
+	workspace.GlobalWind = if mood then Vector3.new(4, 0, 2) else Vector3.new(1.8, 0, 0.9)
 	if not map or not mood or not index then
 		return
 	end
+	apply(Lighting, MAPS.light)
+	apply(sky, MAPS.sky)
+	apply(bloom, MAPS.bloom)
 	apply(Lighting, mood.light)
 	apply(air, mood.air)
 	apply(colour, mood.colour)

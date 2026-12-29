@@ -18,6 +18,7 @@ local Crown = {
 } :: { [string]: { { number } } }
 
 -- How wide a plant is: radius for a height of 1
+-- For the foggy lobby: Ivy (hangs from its top) from 13414398302, Rubble from 9619209440
 local wide: { [string]: number } = {}
 function Nature.wide(kind: string): number
 	if not wide[kind] then
@@ -29,8 +30,8 @@ function Nature.wide(kind: string): number
 	return wide[kind]
 end
 
--- soft: you can walk into it (bushes that are hiding places)
-function Nature.plant(parent: Instance, kind: string, base: CFrame, height: number, soft: boolean?)
+-- soft: you can walk into it (bushes that are hiding places). tint: colour over the picture, and nothing to bump into
+function Nature.plant(parent: Instance, kind: string, base: CFrame, height: number, soft: boolean?, tint: Color3?)
 	local store = ServerStorage:FindFirstChild("Nature")
 	local template = store and store:FindFirstChild(kind) :: Model?
 	if template then
@@ -39,8 +40,16 @@ function Nature.plant(parent: Instance, kind: string, base: CFrame, height: numb
 		m:PivotTo(base)
 		for _, p in m:GetDescendants() do
 			if p:IsA("BasePart") then
-				p.CastShadow = Trunk[kind] ~= nil
+				p.CastShadow = Trunk[kind] ~= nil or kind == "Rubble"
 				p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+				if tint and p.Name ~= "Trunk" then
+					local skin = p:FindFirstChildOfClass("SurfaceAppearance")
+					if skin then
+						skin.Color = tint
+					else
+						p.Color = tint
+					end
+				end
 			end
 		end
 		m.Parent = parent
@@ -49,6 +58,9 @@ function Nature.plant(parent: Instance, kind: string, base: CFrame, height: numb
 		ModelLib.prop(if kind == "Fir" then "Pine" else "Tree", base, { Trunk = hex("8a5d3c"), Leaves = leaves }, parent, height / 17)
 	elseif kind == "Bush" or kind == "RedBush" then
 		ModelLib.prop("Bush", base, { Leaves = if kind == "Bush" then hex("66bd54") else hex("ff7a9a") }, parent, height / 3.5)
+	end
+	if tint then
+		return
 	end
 	local function stop(from: number, to: number, radius: number, name: string)
 		local block = Instance.new("Part")

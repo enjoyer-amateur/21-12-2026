@@ -6,6 +6,7 @@ local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Quality = require(script.Parent:WaitForChild("Quality"))
 local Effects = {}
 -- One number for all effects: 1 = everything as strong as it was made, 0.5 = half the particles and less shine
 Effects.Strength = 0.62
@@ -21,6 +22,8 @@ local Textures = {
 	bolt = { 90248930916040, GRID },
 	smoke = { 13973332586, GRID },
 	haze = { "rbxasset://textures/particles/smoke_main.dds" }, -- soft, for chimneys, steam, dust and mist
+	fog = { 8958834182 }, -- torn wisps, for drifting banks of fog
+	leaf = { 6602413638 },
 	spiral = { 15249897265 },
 	lick = { 13145063652, GRID }, -- one anime flame that curls up and breaks apart
 	flare = { 17612127081, Enum.ParticleFlipbookLayout.Grid2x2, 10 }, -- a big flame round a whole body
@@ -124,7 +127,7 @@ end
 
 -- Lightning: broken lines that jump to a new shape many times a second.
 -- way: gives a new path every time, a function from 0..1 to a place seen from the part.
-type Bolt = { beams: { Beam }, points: { Attachment }, way: () -> (number) -> Vector3, now: (number) -> Vector3, wild: number, width: number, change: number, on: boolean, rest: number }
+type Bolt = { beams: { Beam }, points: { Attachment }, way: () -> (number) -> Vector3, now: (number) -> Vector3, wild: number, width: number, change: number, on: boolean, rest: number, lit: boolean? }
 local bolts: { [BasePart]: { Bolt } } = {}
 function Effects.lightning(part: BasePart, c: { Color3 }, count: number, way: () -> (number) -> Vector3, wild: number, width: number, rest: number?)
 	local list = bolts[part] or {}
@@ -148,6 +151,7 @@ function Effects.lightning(part: BasePart, c: { Color3 }, count: number, way: ()
 					beam.Color = ColorSequence.new(if layer == 1 then c[1] else c[2])
 					beam.Transparency = NumberSequence.new(if layer == 1 then 0 else 0.72)
 					beam.Width0, beam.Width1 = 0, 0
+					beam.Enabled = false
 					beam:SetAttribute("Wide", if layer == 1 then 1 else 4.5)
 					beam.Parent = part
 					table.insert(b.beams, beam)
@@ -170,14 +174,30 @@ RunService.Heartbeat:Connect(function()
 			bolts[part] = nil
 			continue
 		end
-		if not part:IsDescendantOf(workspace) or (part.Position - eye).Magnitude > 110 then
-			continue
-		end
+		local away = not part:IsDescendantOf(workspace) or (part.Position - eye).Magnitude > 110 * Quality.Far
 		for _, b in list do
+			if away then -- a dark bolt costs nothing
+				if b.lit then
+					b.lit = false
+					for _, beam in b.beams do
+						beam.Enabled = false
+					end
+				end
+				continue
+			end
 			if t > b.change then
 				b.on = math.random() > b.rest
 				b.change = t + 0.12 + math.random() * 0.22
 				b.now = b.way()
+			end
+			if b.lit ~= b.on then
+				b.lit = b.on
+				for _, beam in b.beams do
+					beam.Enabled = b.on
+				end
+			end
+			if not b.on then
+				continue
 			end
 			for i, a in b.points do
 				local q = (i - 1) / (#b.points - 1)

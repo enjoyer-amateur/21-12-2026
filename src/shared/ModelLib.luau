@@ -100,6 +100,24 @@ function ModelLib.bullet(id: string): Model
 	return m
 end
 
+-- Puts a store texture of the lobby (server/ArchiveLooks) on a part
+function ModelLib.coat(part: BasePart, name: string)
+	local look = game:GetService("MaterialService"):FindFirstChild(name) :: MaterialVariant?
+	if look then
+		part.Material = look.BaseMaterial
+		part.MaterialVariant = look.Name
+	end
+end
+-- ... or on the parts of a model: { Base = "ArcGrime" }
+function ModelLib.wear(model: Instance, looks: { [string]: string })
+	for _, part in model:GetDescendants() do
+		local name = part:IsA("BasePart") and looks[string.match(part.Name, "_(.+)$") or part.Name]
+		if name then
+			ModelLib.coat(part :: BasePart, name)
+		end
+	end
+end
+
 -- Things for the lobby. only: just these pieces of it. base: middle of the ground under it, front to -Z. solid: people bump into it.
 function ModelLib.prop(name: string, base: CFrame, colors: { [string]: Color3 }, parent: Instance?, scale: (number | Vector3)?, solid: boolean?, only: { [string]: boolean }?): Model
 	local list = ModelLib.family(name)
@@ -114,7 +132,7 @@ function ModelLib.prop(name: string, base: CFrame, colors: { [string]: Color3 },
 		local part = template:Clone()
 		local color = colors[suffix]
 		if color then
-			part.Color = color
+			part.Color = if suffix == "Glow" and string.sub(name, 1, 3) == "Arc" then color:Lerp(Color3.new(), 0.36) else color -- old lamps
 		end
 		if suffix == "Glow" or suffix == "Glow2" then
 			part.Material = Enum.Material.Neon

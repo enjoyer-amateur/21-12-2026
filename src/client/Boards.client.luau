@@ -15,6 +15,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local make, hex = Kit.make, Color3.fromHex
 local WHITE = Color3.new(1, 1, 1)
+local SERIF = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold) -- letters like carved in stone
 while not Windows.isReady() do
 	task.wait()
 end
@@ -28,27 +29,29 @@ local function board(name: string, wide: number): Frame
 	-- the plate must stay CanQuery, otherwise nobody can click on it. In PlayerGui, so buttons work for mouse, finger and gamepad
 	local gui = make("SurfaceGui", { Name = "Board" .. name, Adornee = plate, Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = wide / place[2], LightInfluence = 0, Brightness = 1, MaxDistance = 170, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ClipsDescendants = true }, playerGui)
 	table.insert(faces, gui)
-	local back = make("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Slate }, gui)
-	Kit.tile(back, "weld", 60, 0.88, 0, 1)
+	local back = make("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE }, gui)
+	Kit.gradient(back, hex("2c1f4d"), hex("120c22"))
 	return back
 end
+-- Heading of a board: a line with a small star, letters in the colour of the house
 local function head(back: Frame, icon: string, text: string, a: Color3, b: Color3): Frame
-	local bar = make("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 92), BackgroundColor3 = WHITE, ZIndex = 2 }, back)
-	Kit.gradient(bar, a, b)
-	Kit.tile(bar, "stud", 30, 0.8, 0, 2)
-	make("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Theme.Ink, ZIndex = 3 }, bar)
-	Kit.icon(bar, icon, 74, UDim2.new(0, 60, 0.5, 0))
-	Kit.text(bar, text, 30, { Size = UDim2.new(1, -220, 1, 0), Position = UDim2.fromOffset(112, 0), TextXAlignment = Enum.TextXAlignment.Left })
-	Kit.gleam(bar, 0, GROUP, 6)
+	local bar = make("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 96), BackgroundTransparency = 1, ZIndex = 2 }, back)
+	Kit.icon(bar, icon, 62, UDim2.new(0, 58, 0.5, 0))
+	make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Size = UDim2.new(1, -230, 1, 0), Position = UDim2.fromOffset(104, 0), Text = text, FontFace = SERIF, TextSize = 46, TextColor3 = a, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, bar)
+	for side = 0, 1 do
+		local line = make("Frame", { AnchorPoint = Vector2.new(side, 0.5), Position = UDim2.new(side, if side == 0 then 24 else -24, 1, 0), Size = UDim2.new(0.5, -44, 0, 3), BackgroundColor3 = b, BorderSizePixel = 0, ZIndex = 3 }, bar)
+		make("UIGradient", { Transparency = if side == 0 then NumberSequence.new(1, 0) else NumberSequence.new(0, 1) }, line)
+	end
+	make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(15, 15), Rotation = 45, BackgroundColor3 = a, BorderSizePixel = 0, ZIndex = 4 }, bar)
 	return bar
 end
 
 -- Quests --------------------------------------------------------------------------
 do
 	local back = board("Quests", 860)
-	local bar = head(back, "quests", "TODAY", hex("8cff6b"), hex("1f9e2c"))
+	local bar = head(back, "quests", "QUESTS", hex("efd6ff"), hex("b45cff"))
 	local count = Kit.text(bar, "", 26, { Size = UDim2.new(0, 150, 1, 0), Position = UDim2.new(1, -170, 0, 0), TextXAlignment = Enum.TextXAlignment.Right })
-	local rows = make("Frame", { Name = "Rows", Size = UDim2.new(1, -36, 1, -120), Position = UDim2.fromOffset(18, 114), BackgroundTransparency = 1, ZIndex = 3 }, back)
+	local rows = make("Frame", { Name = "Rows", Size = UDim2.new(1, -36, 1, -140), Position = UDim2.fromOffset(18, 128), BackgroundTransparency = 1, ZIndex = 3 }, back)
 	Windows.questRows(rows, GROUP, 126)
 	local function refresh()
 		local done = 0
@@ -66,7 +69,7 @@ end
 -- Hall of Fame: your numbers ---------------------------------------------------------
 do
 	local back = board("Stats", 700)
-	head(back, "player", string.upper(player.DisplayName), hex("6fd2ff"), hex("1d5fe0"))
+	head(back, "player", string.upper(player.DisplayName), hex("ffe9b8"), hex("ffb93a"))
 	for i, stat in Catalog.Stats do
 		local card = Kit.card(back, hex("5ec8ff"), hex("1d5fe0"), i, UDim2.fromOffset(318, 124), UDim2.fromOffset(22 + (i - 1) % 2 * 338, 122 + (i - 1) // 2 * 142))
 		Kit.text(card, stat[2], 36, { Size = UDim2.new(1, 0, 0, 46), Position = UDim2.fromOffset(0, 24), ZIndex = 6 })
@@ -87,7 +90,7 @@ end
 -- Hall of Fame: all ranks ------------------------------------------------------------
 do
 	local back = board("Ranks", 700)
-	head(back, "trophy", "RANKS", hex("ffe14d"), hex("ff8a00"))
+	head(back, "trophy", "RANKS", hex("ffe9b8"), hex("ffb93a"))
 	local current = 1
 	for i, rank in Catalog.Ranks do
 		if Catalog.Wins >= rank.wins then
@@ -116,9 +119,9 @@ end
 task.spawn(function()
 	while true do
 		local eye = workspace.CurrentCamera.CFrame.Position
-		local near = player:GetAttribute("Map") == nil and (eye - Config.Origin).Magnitude < 400
+		local near = player:GetAttribute("Map") == nil and (eye - Config.Origin).Magnitude < 300
 		for _, gui in faces do
-			local close = near and ((gui.Adornee :: BasePart).Position - eye).Magnitude < 170
+			local close = near and ((gui.Adornee :: BasePart).Position - eye).Magnitude < 110
 			gui.Enabled = close
 		end
 		FX.setActive(GROUP, near)

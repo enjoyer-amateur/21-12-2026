@@ -31,7 +31,7 @@ local Crates = {}
 
 -- Numbers to play with
 local SCALE = 1 -- of the crate models
-local HOVER = 1.55 -- how high they float
+local HOVER = 1.75 -- how high they float
 local SPIN_TIME = 6.4
 local STEP, CARD, TALL, WIDE = 184, 172, 168, 1130 -- cards of the reel, width of the window
 local FURTHER = 46 -- cards that race past
@@ -656,12 +656,14 @@ local function dress(part: BasePart, name: string, data: Data.Crate): string
 		part.CastShadow = false
 	elseif kind == "Metal" then
 		part.Material = Enum.Material.SmoothPlastic
-		part.Reflectance = 0.09
+		part.Reflectance = 0.04
+		ModelLib.coat(part, "ArcGrime") -- scratched and dirty
 	elseif kind == "Pearl" then
 		part.Material = Enum.Material.SmoothPlastic
 		part.Reflectance = 0.16
 	else
 		part.Reflectance = if data.tier == 4 then 0.05 else 0
+		ModelLib.coat(part, if data.tier == 0 then "ArcWood" else "ArcGrime")
 	end
 	return group :: string
 end
@@ -749,9 +751,10 @@ function Crates.start(t: Tools)
 			open(box)
 		end)
 	end
-	local sign = t.tag(t.anchor((Config.CrateMiddle * CFrame.new(-3.5, 17, 13)).Position), 420, 90, 190, 2)
-	Kit.title(sign, "CRATES", 30, WHITE, hex("ffd24a"), { Size = UDim2.new(1, 0, 0, 50) })
-	Kit.text(sign, "WIN COINS  RIFLES  BULLETS  OUTFITS  AURAS", 12, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 56), TextColor3 = hex("fff0c8") })
+	for side = -1, 1, 2 do -- one over each side of the bridge
+		local sign = t.tag(t.anchor((Config.CrateMiddle * CFrame.new(side * 23, 13, 0)).Position), 300, 60, 95, 2)
+		Kit.title(sign, "CRATES", 26, WHITE, hex("c79bff"), { Size = UDim2.new(1, 0, 0, 46) })
+	end
 
 	FX.loop("crate", function(now)
 		rays.Rotation = now * 26 % 360

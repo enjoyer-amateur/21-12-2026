@@ -41,6 +41,11 @@ local LIST: { [string]: Entry } = {
 	flight = { ids = { 9119412790 }, volume = 0.4, far = 95 },
 	zone = { ids = { 9119807833 }, volume = 0.35, far = 75 }, -- hum of the zone wall
 	zone_go = { ids = { 9126073001 }, volume = 0.6, speed = 0.8 }, -- the zone starts to close
+	-- the lobby (LobbyLife): real recordings of wind (very quiet files, so they need a high volume), and old iron somewhere in the fog
+	wind = { ids = { 9114057128 }, volume = 6 }, -- desert wind, light gusts
+	howl = { ids = { 9113286969 }, volume = 3 }, -- wind with a low howl
+	deep = { ids = { 9118747853 }, volume = 0.2 }, -- far rumble
+	creak = { ids = { 9114882891 }, volume = 0.45, speed = 0.8, far = 170 },
 	fire = { ids = { 150367086 }, volume = 0.45, far = 70 }, -- crackles as long as it burns
 }
 local function on(): boolean
