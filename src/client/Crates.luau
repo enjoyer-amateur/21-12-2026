@@ -164,8 +164,9 @@ for i = 1, math.ceil(WIDE / STEP) + 2 do
 	local face = make("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = WHITE, ZIndex = 5 }, slot) :: Frame
 	Kit.corner(face, 12)
 	Kit.stroke(face, 4)
-	local tint = Kit.gradient(face, WHITE, WHITE, 60)
+	local tint = Kit.gradient(face, WHITE, WHITE)
 	Kit.tile(face, "halftone", 18, 0.75, 12, 5)
+	Kit.rim(face, 12, 3, WHITE, nil, 5)
 	local name = Kit.text(face, "", 11, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 1, -50) })
 	local kind = Kit.text(face, "", 9, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 1, -26), TextColor3 = hex("eef1ff") })
 	cards[i] = { slot = slot, face = face, tint = tint, name = name, kind = kind, index = 0, key = nil, picture = nil }
@@ -178,7 +179,8 @@ local function put(card: Card, index: number, item: any)
 	end
 	card.index = index
 	local color = Theme.Rarity[item.rarity]
-	card.tint.Color = ColorSequence.new(color[1]:Lerp(color[2], 0.25), color[2])
+	card.tint.Color = ColorSequence.new(Kit.deep(color[2], 0.62), Kit.deep(color[2], 0.42));
+	((card.face:FindFirstChild("Rim") :: Frame):FindFirstChildOfClass("UIStroke") :: UIStroke).Color = Kit.glint(color[1])
 	card.name.Text, card.kind.Text = item.name, KINDS[item.kind]
 	card.key = item.kind .. item.id
 	local image = picture(item)
@@ -676,10 +678,13 @@ function Crates.start(t: Tools)
 		local model = ModelLib.prop(data.model, at, {}, folder, SCALE)
 		model.Name = data.name
 		local pieces: { Piece }, fliers: { Flier } = {}, {}
+		local top = 0 -- highest point of the crate, seen from its floor
 		for _, part in model:GetChildren() do
 			if not part:IsA("BasePart") then
 				continue
 			end
+			local c, s = part.CFrame, part.Size
+			top = math.max(top, c.Y - base.Y + (math.abs(c.RightVector.Y) * s.X + math.abs(c.UpVector.Y) * s.Y + math.abs(c.LookVector.Y) * s.Z) / 2)
 			local group = dress(part, string.match(part.Name, "_(.+)$") :: string, data)
 			if group == "Shard" then -- crystals that fly round it
 				for n = 1, data.shards do
@@ -740,7 +745,9 @@ function Crates.start(t: Tools)
 		bulb.Color, bulb.Range, bulb.Brightness = data.glow, 16, 0
 		bulb.Parent = inner
 
-		local frame = t.tag(t.anchor((base * CFrame.new(0, 0, -5.4)).Position), 270, 78, 44, 0.6) -- under the crate, so it never covers another one
+		-- name and price over the crate. It stands on this point, so it never sinks into the crate when you are far away
+		local frame = t.tag(t.anchor(base.Position), 270, 70, 44, top + 0.4);
+		(frame.Parent :: BillboardGui).SizeOffset = Vector2.new(0, 0.5)
 		Kit.title(frame, data.name, 15, WHITE, color, { Size = UDim2.new(1, 0, 0, 30) })
 		local price = Kit.text(frame, "", 14, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(16, 38) })
 		local icon = Kit.icon(frame, if data.gems then "gem" else "coin", 28, UDim2.new(0.5, -46, 0, 51))
@@ -752,7 +759,7 @@ function Crates.start(t: Tools)
 		end)
 	end
 	for side = -1, 1, 2 do -- one over each side of the bridge
-		local sign = t.tag(t.anchor((Config.CrateMiddle * CFrame.new(side * 23, 13, 0)).Position), 300, 60, 95, 2)
+		local sign = t.tag(t.anchor((Config.CrateMiddle * CFrame.new(side * 23, 13, 0)).Position), 300, 60, 95, 8)
 		Kit.title(sign, "CRATES", 26, WHITE, hex("c79bff"), { Size = UDim2.new(1, 0, 0, 46) })
 	end
 

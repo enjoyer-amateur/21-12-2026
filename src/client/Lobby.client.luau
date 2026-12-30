@@ -196,7 +196,10 @@ local function stand(kind: string, item: any, base: CFrame)
 	table.insert(shown, { model = model, base = middle, turn = turn, float = float, disc = disc, discBase = under, light = light, rings = rings, follow = follow })
 
 	local at = anchor(base.Position + Vector3.new(0, 1, 0))
-	local frame = tag(at, 190, 62, 32, height)
+	local frame = tag(at, 190, 62, 32, if kind == "Auras" then 6.5 else height)
+	if kind == "Auras" then -- between the head and the lamp in the roof, and in front of the glass and its bars
+		(frame.Parent :: BillboardGui).StudsOffset = Vector3.new(0, 0, 3.8)
+	end
 	Kit.text(frame, item.name, 12, { Size = UDim2.new(1, 0, 0, 22), TextColor3 = Theme.Rarity[item.rarity][1]:Lerp(WHITE, 0.35) })
 	local price = Kit.text(frame, "", 13, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(16, 28) })
 	local icon = Kit.icon(frame, if item.set then "robux" elseif item.gems then "gem" else "coin", 26, UDim2.new(0.5, -44, 0, 41))

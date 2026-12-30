@@ -1,5 +1,5 @@
 --!strict
--- Screen of the player: lobby HUD, match HUD and windows. Design 2 "Brick Pop".
+-- Screen of the player: lobby HUD, match HUD and windows. Brick Pop by night (UI/Theme).
 -- Numbers are test data for now (UI/Catalog, UI/State).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,16 +44,18 @@ end
 -- Money sits top right, the menu is in the middle of the left edge (-29 = half of Roblox's top bar), PLAY at the bottom, settings is a gear in the corner.
 local money = area(lobby, "LobbyMoney", Vector2.new(1, 0), Vector2.new(-26, -12), Vector2.new(456, 52))
 local function pill(iconName: string, x: number, value: number, id: string): (GuiObject, TextLabel)
-	local frame = Kit.panel(money, UDim2.fromOffset(206, 52), UDim2.fromOffset(x, 0), 12, Theme.Slate, "weld")
-	local icon = Kit.icon(frame, iconName, 60, UDim2.new(0, 8, 0.5, 0), nil, 7)
-	local label = Kit.text(frame, Windows.commas(value), 16, { Size = UDim2.new(1, -92, 1, 0), Position = UDim2.fromOffset(42, 0) })
-	Kit.button(frame, { size = Vector2.new(38, 40), position = UDim2.new(1, -7, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "green", text = "+", textSize = 20, onClick = function()
+	local frame = Kit.panel(money, UDim2.fromOffset(212, 54), UDim2.fromOffset(x, 0), 20, hex("2c2d4c"))
+	Kit.tile(frame, "stud", 25, 0.5, 20, 2)
+	Kit.rim(frame, 20, 4, Theme.Rim, Theme.RimLow, 3)
+	local icon = Kit.icon(frame, iconName, 50, UDim2.new(0, 34, 0.5, 0), nil, 7)
+	local label = Kit.text(frame, Windows.commas(value), 16, { Size = UDim2.new(1, -112, 1, 0), Position = UDim2.fromOffset(60, 0) })
+	Kit.button(frame, { size = Vector2.new(38, 38), position = UDim2.new(1, -11, 0.5, 0), anchor = Vector2.new(1, 0.5), color = "green", text = "+", textSize = 20, onClick = function()
 		Windows.open(id)
 	end })
 	return icon, label
 end
-local coinPill, coinText = pill("coin", 10, State.Coins, "Coins")
-local gemPill, gemText = pill("gem", 250, State.Gems, "Gems")
+local coinPill, coinText = pill("coin", 8, State.Coins, "Coins")
+local gemPill, gemText = pill("gem", 238, State.Gems, "Gems")
 
 local function open(id: string): () -> ()
 	return function()
@@ -62,18 +64,18 @@ local function open(id: string): () -> ()
 end
 local menu = area(lobby, "LobbyMenu", Vector2.new(0, 0.5), Vector2.new(26, -29), Vector2.new(236, 348))
 local function brick(column: number, row: number, name: string, icon: string, a: string, b: string, id: string): TextButton
-	return Kit.menuButton(menu, name, icon, hex(a), hex(b), UDim2.fromOffset(column * 128, row * 128), open(id))
+	return Kit.menuButton(menu, name, icon, hex(a), hex(b), UDim2.fromOffset(column * 124, row * 124), open(id))
 end
-brick(0, 0, "SHOP", "shop", "ff8ad1", "ff2e9a", "Shop")
-brick(1, 0, "ITEMS", "collection", "e29bff", "7c22d6", "Collection")
-local quests = brick(0, 1, "QUESTS", "quests", "a6ff8a", "1f9e2c", "Quests")
-local gift = brick(1, 1, "GIFT", "gift", "ffc56b", "e8590c", "Daily")
-Kit.menuButton(menu, "RANKS", "trophy", hex("6fd2ff"), hex("1d5fe0"), UDim2.fromOffset(0, 256), open("Ranks"), 236)
+brick(0, 0, "SHOP", "shop", "7c2c50", "5a1c3a", "Shop")
+brick(1, 0, "ITEMS", "collection", "3f3782", "2b2560", "Collection")
+local quests = brick(0, 1, "QUESTS", "quests", "2c5f5c", "1d4543", "Quests")
+local gift = brick(1, 1, "GIFT", "gift", "7c4f22", "5a3614", "Daily")
+Kit.menuButton(menu, "RANKS", "trophy", hex("344680"), hex("24315e"), UDim2.fromOffset(0, 250), open("Ranks"), 236)
 -- On phones the jump button is in that corner, so the gear goes above it
 local touch = Controls.Touch
 -- Right edge: only pictures with their name below, no bricks
 local side = area(lobby, "LobbySide", Vector2.new(1, 0.5), Vector2.new(-22, if touch then -95 else -29), Vector2.new(120, 272))
-Kit.pictureButton(side, "AURAS", "aura", 104, UDim2.fromOffset(8, 0), open("Auras"))
+Kit.pictureButton(side, "AURAS", "aura", 104, UDim2.fromOffset(8, 2), open("Auras"))
 Kit.pictureButton(side, "CRATES", "crate3", 104, UDim2.fromOffset(8, 142), open("Crates"))
 local gear = area(lobby, "LobbySettings", Vector2.new(1, 1), Vector2.new(-26, if touch then -190 else -30), Vector2.new(76, 76))
 Kit.iconButton(gear, "SETTINGS", "settings", 76, open("Settings"))
@@ -99,8 +101,9 @@ local lives: { [string]: { Frame } } = {}
 local function team(name: string, color: string, x: number)
 	local c = Theme.Buttons[color]
 	local box = Kit.panel(score, UDim2.fromOffset(150, 60), UDim2.fromOffset(x, 4), 12, Color3.new(1, 1, 1))
-	Kit.gradient(box, c[1], c[2])
-	Kit.tile(box, "stud", 24, 0.35, 12, 2)
+	Kit.gradient(box, Kit.deep(c[2], 0.72), Kit.deep(c[2], 0.46))
+	Kit.tile(box, "stud", 25, 0.4, 12, 1)
+	Kit.rim(box, 12, 3, Kit.glint(c[1]), c[2], 2)
 	points[name] = Kit.text(box, "0", 28)
 	-- one dot per player, dark when out
 	lives[name] = {}
@@ -141,7 +144,7 @@ end
 
 -- Big words in the middle: "HIT!", "OUT OF FUEL"
 local shout = Kit.area(gui, "Shout", Vector2.new(0.5, 0.5), Vector2.new(0, -150), Vector2.new(900, 60))
-local shoutText = Kit.title(shout, "", 34, Color3.new(1, 1, 1), hex("ffe066"))
+local shoutText = Kit.title(shout, "", 34, Color3.new(1, 1, 1), hex("e3c4ff"))
 local shoutId = 0
 local function say(text: string)
 	shoutId += 1

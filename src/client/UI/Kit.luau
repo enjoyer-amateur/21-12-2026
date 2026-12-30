@@ -36,6 +36,27 @@ function Kit.gradient(parent: Instance, a: Color3, b: Color3, rotation: number?)
 	return make("UIGradient", { Color = ColorSequence.new(a, b), Rotation = rotation or 90 }, parent)
 end
 
+-- A bright colour as a dark plate of the same colour. bright: 0.3 = night, 0.5 = quite light
+function Kit.deep(color: Color3, bright: number): Color3
+	local h, s = color:ToHSV()
+	if h > 0.1 and h < 0.19 then
+		h = 0.1 -- dark yellow would look green
+	end
+	return Color3.fromHSV(h, math.min(0.8, s * 0.78 + 0.06), bright)
+end
+-- The rim that belongs to it
+function Kit.glint(color: Color3): Color3
+	local h, s = color:ToHSV()
+	return Color3.fromHSV(h, math.min(s, 0.55), 0.94)
+end
+-- Lit rim inside the black line: light above, deeper below
+function Kit.rim(parent: Instance, radius: number, thick: number, a: Color3, b: Color3?, z: number?): Frame
+	local frame = make("Frame", { Name = "Rim", BackgroundTransparency = 1, Position = UDim2.fromOffset(thick, thick), Size = UDim2.new(1, -thick * 2, 1, -thick * 2), ZIndex = z or 2 }, parent)
+	Kit.corner(frame, math.max(radius - thick, 2))
+	Kit.gradient(Kit.stroke(frame, thick, Color3.new(1, 1, 1)), a, b or a:Lerp(Color3.new(), 0.35))
+	return frame
+end
+
 -- A corner of the screen that scales with the screen size
 function Kit.area(gui: ScreenGui, name: string, anchor: Vector2, offset: Vector2, size: Vector2): Frame
 	local frame = make("Frame", {
@@ -62,8 +83,13 @@ function Kit.icon(parent: Instance, name: string, size: number, position: UDim2,
 	return image
 end
 
--- Repeating texture over a panel. Studs, halftone dots or weld lines.
+-- Repeating texture over a panel: stud = big studs, halftone = small ones in shifted rows, weld = grain, brick = wall (tools/ui/dark_art.py)
+local LOOKS = { halftone = { 36, 0.35 }, weld = { 128, 0 }, brick = { 128, 0 } } :: { [string]: { number } }
 function Kit.tile(parent: Instance, name: string, tile: number, transparency: number, radius: number?, z: number?): ImageLabel
+	local look = LOOKS[name]
+	if look then
+		tile, transparency = look[1], look[2]
+	end
 	local image = make("ImageLabel", {
 		Name = "Texture", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ImageTransparency = transparency,
 		ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(tile, tile), ZIndex = z or 2,
@@ -119,23 +145,12 @@ function Kit.title(parent: Instance, text: string, size: number, a: Color3, b: C
 	return label
 end
 
--- Light diagonal reflection, like moulded plastic
-local function shine(parent: Instance, radius: number, z: number)
-	local band = make("Frame", { Name = "Shine", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = z }, parent)
-	Kit.corner(band, radius)
-	local n = NumberSequenceKeypoint.new
-	make("UIGradient", { Rotation = 24, Transparency = NumberSequence.new({
-		n(0, 1), n(0.14, 1), n(0.15, 0.72), n(0.24, 0.72), n(0.25, 1), n(0.29, 1), n(0.3, 0.8), n(0.33, 0.8), n(0.34, 1), n(1, 1),
-	}) }, band)
-end
-Kit.shine = shine
-
 -- A white band that sweeps across every few seconds. Only for the one thing we want people to notice.
 function Kit.gleam(parent: Instance, radius: number, group: string, every: number?)
 	local band = make("Frame", { Name = "Gleam", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 8 }, parent)
 	Kit.corner(band, radius)
 	local n = NumberSequenceKeypoint.new
-	local gradient = make("UIGradient", { Rotation = 18, Offset = Vector2.new(-1, 0), Transparency = NumberSequence.new({ n(0, 1), n(0.38, 1), n(0.5, 0.35), n(0.62, 1), n(1, 1) }) }, band)
+	local gradient = make("UIGradient", { Rotation = 18, Offset = Vector2.new(-1, 0), Transparency = NumberSequence.new({ n(0, 1), n(0.38, 1), n(0.5, 0.6), n(0.62, 1), n(1, 1) }) }, band)
 	local period = every or 3.6
 	FX.loop(group, function(t)
 		gradient.Offset = Vector2.new(-1 + math.clamp((t % period) / 0.9, 0, 1) * 2, 0)
@@ -175,7 +190,7 @@ local function press(button: GuiButton, face: GuiObject, icon: GuiObject?)
 	end)
 end
 
--- Brick button: dark base, studded face, white edge that runs round it, optional glow
+-- Brick button: dark base, studded face with a light rim, optional glow
 function Kit.button(parent: Instance, o: ButtonOptions): (TextButton, TextLabel?)
 	local color = Theme.Buttons[o.color or "blue"]
 	local group = o.group or "hud"
@@ -188,30 +203,13 @@ function Kit.button(parent: Instance, o: ButtonOptions): (TextButton, TextLabel?
 	Kit.corner(button, 13)
 	Kit.stroke(button, 4)
 	if o.glow then
-		local glow = Kit.glow(holder, color[4], 26, 0.35)
-		if o.color == "rainbow" then
-			FX.rainbow(group, make("UIGradient", {}, glow))
-		end
+		Kit.glow(holder, color[4], 24, 0.6)
 	end
 	local face = make("Frame", { Name = "Face", Size = UDim2.new(1, -6, 1, -12), Position = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 4 }, button)
 	Kit.corner(face, 9)
-	local fill = Kit.gradient(face, color[1], color[2])
-	if o.color == "rainbow" then
-		fill.Rotation = 0
-		FX.rainbow(group, fill)
-	end
-	local edge = make("UIGradient", { Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.5, color[1]:Lerp(color[2], 0.3)), ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
-	}) }, Kit.stroke(face, 3, Color3.new(1, 1, 1)))
-	if o.glow or o.gleam then
-		FX.loop(group, function(t)
-			edge.Rotation = t * 110 % 360
-		end)
-	else
-		edge.Rotation = 60
-	end
-	Kit.tile(face, "stud", 24, 0.25, 9, 4)
-	shine(face, 9, 5)
+	Kit.gradient(face, color[1], color[2])
+	Kit.tile(face, "stud", if o.size.Y > 80 then 33 else 25, 0.3, 9, 4)
+	Kit.rim(face, 9, if o.size.Y > 80 then 4 else 2.5, if o.color == "rainbow" then Theme.Rim else color[1]:Lerp(Color3.new(1, 1, 1), 0.45), if o.color == "rainbow" then Theme.RimLow else color[1], 5)
 	if o.gleam then
 		Kit.gleam(face, 9, group)
 	end
@@ -253,53 +251,54 @@ function Kit.iconButton(parent: Instance, name: string, iconName: string, size: 
 	return button
 end
 
--- Only a picture with its name below, nothing behind it
+-- A picture, its name on a small plate with a violet rim below
 function Kit.pictureButton(parent: Instance, name: string, iconName: string, size: number, position: UDim2, onClick: () -> ()): TextButton
 	local holder = make("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size + 26), Position = position, ZIndex = 3 }, parent)
 	local button = make("TextButton", { Name = "Button", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, holder)
-	local icon = Kit.icon(button, iconName, size, UDim2.new(0.5, 0, 0, size / 2))
-	Kit.text(button, name, 18, { Size = UDim2.new(1, 30, 0, 26), Position = UDim2.new(0, -15, 1, -30), ZIndex = 7 })
+	local plate = make("Frame", { Name = "Plate", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(size + 10, 38), BackgroundColor3 = Color3.fromHex("241f3d"), ZIndex = 3 }, button)
+	Kit.corner(plate, 17)
+	Kit.stroke(plate, 3.5)
+	Kit.rim(plate, 17, 3, Theme.Rim, Theme.RimLow, 3)
+	Kit.text(plate, name, 16, { ZIndex = 7 })
+	local icon = Kit.icon(button, iconName, size, UDim2.new(0.5, 0, 0, size / 2 - 6))
 	press(button, icon)
 	button.Activated:Connect(onClick)
 	return button
 end
 
--- Menu brick: rainbow rim that turns, soft glow, slow sun rays inside. A wide one has its name next to the picture.
+-- Menu brick: violet rim, dark studded face. A wide one has its name next to the picture.
 function Kit.menuButton(parent: Instance, name: string, iconName: string, a: Color3, b: Color3, position: UDim2, onClick: () -> (), wide: number?): TextButton
-	local holder = make("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromOffset(wide or 108, if wide then 92 else 108), Position = position, ZIndex = 3 }, parent)
+	local holder = make("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromOffset(wide or 112, if wide then 88 else 112), Position = position, ZIndex = 3 }, parent)
 	local button = make("TextButton", { Name = "Button", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3 }, holder)
-	Kit.corner(button, 20)
+	Kit.corner(button, 21)
 	Kit.stroke(button, 4)
-	local rim = make("UIGradient", { Color = FX.rainbowAt(0) }, button)
-	local halo = make("UIGradient", { Color = FX.rainbowAt(0) }, Kit.glow(holder, Color3.new(1, 1, 1), 24, 0.4))
+	local rim = Kit.gradient(button, Theme.Rim, Theme.RimLow)
 	local face = make("Frame", { Name = "Face", Size = UDim2.new(1, -16, 1, -16), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3 }, button)
 	Kit.corner(face, 13)
 	Kit.stroke(face, 3)
 	Kit.gradient(face, a, b)
-	local rays = make("ImageLabel", { Name = "Rays", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = if wide then UDim2.new(0, 54, 0.5, 0) else UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(92, 92), ImageTransparency = 0.35, ZIndex = 3 }, face)
-	Art.texture(rays, "rays")
-	Kit.tile(face, "stud", 23, 0.35, 13, 3)
-	shine(face, 13, 4)
-	local icon = Kit.icon(button, iconName, 70, if wide then UDim2.new(0, 62, 0.5, 0) else UDim2.new(0.5, 0, 0, 44), nil, 6)
+	Kit.tile(face, "stud", 32, 0.42, 13, 3)
+	local icon = Kit.icon(button, iconName, if wide then 66 else 68, if wide then UDim2.new(0, 58, 0.5, 0) else UDim2.new(0.5, 0, 0, 43), nil, 6)
 	if wide then
-		Kit.text(button, name, 20, { Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(100, 0), ZIndex = 7 })
+		Kit.text(button, name, 23, { Size = UDim2.new(1, -112, 1, 0), Position = UDim2.fromOffset(98, 0), ZIndex = 7 })
 	else
-		Kit.text(button, name, if #name > 7 then 11 else 13, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -33), ZIndex = 7 })
+		Kit.text(button, name, if #name > 5 then 14 else 16, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.new(0, 0, 1, -39), ZIndex = 7 })
 	end
-	FX.loop("hud", function(t)
-		rim.Rotation = t * 90 % 360
-		halo.Rotation = rim.Rotation
-		rays.Rotation = t * 22 % 360
-	end)
 	press(button, face, icon)
+	button.MouseEnter:Connect(function()
+		rim.Color = ColorSequence.new(Color3.new(1, 1, 1), Theme.Rim)
+	end)
+	button.MouseLeave:Connect(function()
+		rim.Color = ColorSequence.new(Theme.Rim, Theme.RimLow)
+	end)
 	button.Activated:Connect(onClick)
 	return button
 end
 
 -- Small red counter that wiggles now and then
 function Kit.badge(parent: Instance, text: string): Frame
-	local badge = make("Frame", { Name = "Badge", Size = UDim2.fromOffset(32, 30), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -5, 0, 5), BackgroundColor3 = Color3.fromHex("ff2e48"), ZIndex = 9 }, parent)
-	Kit.corner(badge, 9)
+	local badge = make("Frame", { Name = "Badge", Size = UDim2.fromOffset(32, 32), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -9, 0, 9), BackgroundColor3 = Color3.fromHex("f0283c"), ZIndex = 9 }, parent)
+	Kit.corner(badge, 16)
 	Kit.stroke(badge, 3)
 	Kit.text(badge, text, 13, { ZIndex = 10 })
 	FX.loop("hud", function(t)
@@ -314,12 +313,13 @@ function Kit.panel(parent: Instance, size: UDim2, position: UDim2, radius: numbe
 	Kit.corner(frame, radius)
 	Kit.stroke(frame, 4)
 	if texture then
-		Kit.tile(frame, texture, if texture == "weld" then 24 else 18, if texture == "weld" then 0.95 else 0.8, radius, 2)
+		Kit.tile(frame, texture, 24, 0.5, radius, 2)
+		Kit.rim(frame, radius, 2.5, Theme.Rim, Theme.RimLow, 2)
 	end
 	return frame
 end
 
--- Coloured product card with halftone dots and a hard shadow. Returns the card inside a fixed slot, so it can pop.
+-- Product card: dark plate with small studs, a rim in its colour and a hard shadow. Returns the card inside a fixed slot, so it can pop.
 function Kit.card(parent: Instance, a: Color3, b: Color3, order: number, size: UDim2?, position: UDim2?): (Frame, Frame)
 	local slot = make("Frame", { Name = "Slot", BackgroundTransparency = 1, LayoutOrder = order, Size = size or UDim2.fromScale(1, 1), Position = position or UDim2.new(), ZIndex = 3 }, parent)
 	local card = make("Frame", { Name = "Card", Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 3 }, slot)
@@ -328,21 +328,18 @@ function Kit.card(parent: Instance, a: Color3, b: Color3, order: number, size: U
 	local face = make("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3 }, card)
 	Kit.corner(face, 12)
 	Kit.stroke(face, 4)
-	Kit.gradient(face, a, b, 45)
+	Kit.gradient(face, Kit.deep(b, 0.58), Kit.deep(b, 0.4))
 	Kit.tile(face, "halftone", 18, 0.72, 12, 3)
+	Kit.rim(face, 12, 2.5, Kit.glint(a), Kit.glint(b):Lerp(Color3.new(), 0.3), 3)
 	return card, face
 end
 
-function Kit.rarity(parent: Instance, name: string, position: UDim2, anchor: Vector2?, group: string?): Frame
+function Kit.rarity(parent: Instance, name: string, position: UDim2, anchor: Vector2?, _group: string?): Frame
 	local color = Theme.Rarity[name]
 	local tag = make("Frame", { Name = "Rarity", Size = UDim2.fromOffset(#name * 9 + 20, 24), Position = position, AnchorPoint = anchor or Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 6 }, parent)
 	Kit.corner(tag, 7)
 	Kit.stroke(tag, 3)
-	local gradient = Kit.gradient(tag, color[1], color[2])
-	if name == "Mythic" and group then
-		gradient.Rotation = 0
-		FX.rainbow(group, gradient)
-	end
+	Kit.gradient(tag, color[1], color[2])
 	Kit.text(tag, string.upper(name), 10, { ZIndex = 7 })
 	return tag
 end

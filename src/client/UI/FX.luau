@@ -5,6 +5,7 @@ local TweenService = game:GetService("TweenService")
 
 local FX = {}
 FX.ReduceMotion = false
+local LOW, HIGH = Color3.fromHex("6a2fd0"), Color3.fromHex("cf9cff")
 
 type Loop = { group: string, step: (t: number, dt: number) -> () }
 local loops: { Loop } = {}
@@ -27,7 +28,7 @@ function FX.loop(group: string, step: (t: number, dt: number) -> ()): () -> ()
 	end
 end
 
--- Scrolls a rainbow through a gradient
+-- Scrolls violet light through a gradient (it was a rainbow in the bright version, the name stayed)
 function FX.rainbow(group: string, gradient: UIGradient)
 	table.insert(rainbows, { group = group, gradient = gradient })
 	gradient.Color = FX.rainbowAt(0)
@@ -36,7 +37,8 @@ end
 function FX.rainbowAt(shift: number): ColorSequence
 	local keys = {}
 	for i = 0, 8 do
-		keys[i + 1] = ColorSequenceKeypoint.new(i / 8, Color3.fromHSV((i / 8 + shift) % 1, 0.72, 1))
+		local q = 0.5 - 0.5 * math.cos((i / 8 + shift) * math.pi * 2)
+		keys[i + 1] = ColorSequenceKeypoint.new(i / 8, LOW:Lerp(HIGH, q))
 	end
 	return ColorSequence.new(keys)
 end

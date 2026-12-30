@@ -170,10 +170,10 @@ function Windows.open(id: string, pane: string?)
 	window.root.Rotation = -3
 	FX.tween(scale, 0.38, { Scale = 1 }, Enum.EasingStyle.Back)
 	FX.tween(window.root, 0.38, { Rotation = 0 }, Enum.EasingStyle.Back)
-	-- Rainbow moment: rays burst out behind the window and its edge glows once, then everything is calm
+	-- Violet flash: rays burst out behind the window and its edge glows once, then everything is calm
 	if not FX.ReduceMotion then
 		burst.Size = UDim2.fromOffset(420, 420)
-		burst.ImageTransparency = 0.25
+		burst.ImageTransparency = 0.6
 		burst.Rotation = 0
 		FX.tween(burst, 0.75, { Size = UDim2.fromOffset(1500, 1500), Rotation = 40 })
 		FX.tween(burst, 0.6, { ImageTransparency = 1 }, nil, Enum.EasingDirection.In, 0.2)
@@ -201,43 +201,45 @@ function Windows.isOpen(): boolean
 end
 
 -- Window frame ------------------------------------------------------------------------
-local function window(id: string, title: string, iconName: string, a: Color3, b: Color3, tabs: { { any } }?, height: number?): Window
+local function window(id: string, title: string, iconName: string, _a: Color3, _b: Color3, tabs: { { any } }?, height: number?): Window
 	local root = make("Frame", { Name = id, Size = UDim2.fromOffset(900, height or 590), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, center)
 	local halo = Kit.glow(root, WHITE, 34, 0.72, 1)
 	halo.Name = "Halo"
-	FX.rainbow(id, make("UIGradient", {}, halo))
+	halo.ImageColor3 = Theme.RimLow
 	local drop = make("Frame", { Name = "Drop", Size = UDim2.new(1, 10, 1, 10), Position = UDim2.fromOffset(-5, 4), BackgroundColor3 = Theme.Ink, ZIndex = 2 }, root)
 	Kit.corner(drop, 18)
 	local panel = make("Frame", { Name = "Panel", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Slate, Active = true, ZIndex = 3 }, root)
 	Kit.corner(panel, 14)
 	Kit.stroke(panel, 5)
 	Kit.tile(panel, "weld", 26, 0.95, 14, 1)
+	Kit.rim(panel, 14, 2.5, Theme.Edge, nil, 2)
 
 	local header = make("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 82), BackgroundColor3 = WHITE, ZIndex = 3 }, panel)
 	Kit.corner(header, 14)
 	Kit.stroke(header, 5)
-	Kit.gradient(header, a, b)
-	Kit.tile(header, "stud", 27, 0.3, 14, 1)
-	Kit.shine(header, 14, 2)
-	Kit.gleam(header, 14, id, 6)
+	Kit.gradient(header, hex("9a5bd6"), hex("6a35a8")) -- every window has the violet head
+	Kit.tile(header, "stud", 27, 0.35, 14, 1)
+	Kit.rim(header, 14, 3.5, Theme.Rim, Theme.RimLow, 2)
 	local badge = Kit.icon(header, iconName, 112, UDim2.fromOffset(62, 26), nil, 9)
 	FX.loop(id, function(t)
 		local q = t % 3.4
 		badge.Rotation = -6 + (if q < 0.6 then math.sin(q * 21) * 9 * (1 - q / 0.6) else 0)
 	end)
-	Kit.title(header, title, 32, WHITE, a:Lerp(WHITE, 0.35), { Size = UDim2.new(1, -230, 0, 70), Position = UDim2.fromOffset(132, 5), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9 })
+	Kit.title(header, title, 32, WHITE, hex("f3dcff"), { Size = UDim2.new(1, -230, 0, 70), Position = UDim2.fromOffset(132, 5), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9 })
 	Kit.button(header, { size = Vector2.new(58, 60), position = UDim2.new(1, -14, 0, 10), anchor = Vector2.new(1, 0), color = "red", text = "X", textSize = 24, group = id, onClick = Windows.close }).Parent.ZIndex = 10
 
 	local top = if tabs then 134 else 100
 	local body = make("Frame", { Name = "Body", Position = UDim2.fromOffset(18, top), Size = UDim2.new(1, -36, 1, -top - 18), BackgroundColor3 = Theme.Well, ZIndex = 3 }, panel)
 	Kit.corner(body, 12)
 	Kit.stroke(body, 4)
+	Kit.tile(body, "weld", 26, 0, 12, 1)
+	Kit.rim(body, 12, 2, hex("4a4b6e"), nil, 1)
 	local result: Window = { id = id, root = root, body = body, panes = {}, order = {}, shown = "", onOpen = nil }
 	local x = 22
 	for _, tab in tabs or { { "main", "", "" } } do
 		local name, text, icon = tab[1], tab[2], tab[3]
 		local frame = make("ScrollingFrame", { Name = name, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), BackgroundTransparency = 1, Visible = false,
-			ScrollBarThickness = 8, ScrollBarImageColor3 = hex("5a6080"), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 4 }, body)
+			ScrollBarThickness = 8, ScrollBarImageColor3 = Theme.Rim, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 4 }, body)
 		make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14), PaddingRight = UDim.new(0, 16) }, frame)
 		local pane: Pane = { frame = frame, cards = {}, tab = nil, tabFill = nil }
 		if tabs then
@@ -247,8 +249,9 @@ local function window(id: string, title: string, iconName: string, a: Color3, b:
 			Kit.stroke(button, 4)
 			local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, Visible = false, ZIndex = 2 }, button)
 			Kit.corner(fill, 10)
-			Kit.gradient(fill, a, b)
+			Kit.gradient(fill, hex("9a5bd6"), hex("6a35a8"))
 			Kit.tile(fill, "halftone", 16, 0.7, 10, 2)
+			Kit.rim(fill, 10, 2.5, Theme.Rim, Theme.RimLow, 2)
 			Kit.icon(button, icon, 28, UDim2.fromOffset(26, 20))
 			Kit.text(button, text, 13, { Size = UDim2.new(1, -52, 0, 40), Position = UDim2.fromOffset(46, 0), TextXAlignment = Enum.TextXAlignment.Left })
 			button.Activated:Connect(function()
@@ -481,6 +484,9 @@ local function buildShop()
 			end
 		end })
 		local label = buy:FindFirstChildWhichIsA("TextLabel", true)
+		if label then
+			label.TextXAlignment = Enum.TextXAlignment.Left -- WEAR is wider than the price, it may not cover the sign
+		end
 		local calm = false
 		buy.AnchorPoint, buy.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 		local beat = make("UIScale", {}, buy)
@@ -624,7 +630,7 @@ local function buildCollection()
 				picture.Position = UDim2.new(0.5, 0, 0.5, math.sin(t * 2) * 5)
 			end)
 			local a, b = itemColors(crate)
-			stageFill.Color = ColorSequence.new(a, b)
+			stageFill.Color = ColorSequence.new(Kit.deep(b, 0.68), Kit.deep(b, 0.42))
 			name.Text = crate.name
 			tagHolder:ClearAllChildren()
 			Kit.rarity(tagHolder, crate.rarity, UDim2.fromScale(0.5, 0))
@@ -660,7 +666,7 @@ local function buildCollection()
 			local size = if kind == "Players" or kind == "Auras" then UDim2.fromOffset(150, 176) else UDim2.fromOffset(206, 150)
 			stop = preview(holder, kind, item, size, UDim2.fromScale(0.5, 0.5), "Collection", 26)
 			local a, b = itemColors(item)
-			stageFill.Color = ColorSequence.new(a, b)
+			stageFill.Color = ColorSequence.new(Kit.deep(b, 0.68), Kit.deep(b, 0.42))
 			name.Text = item.name
 			tagHolder:ClearAllChildren()
 			Kit.rarity(tagHolder, item.rarity, UDim2.fromScale(0.5, 0))
@@ -760,10 +766,11 @@ function Windows.questRows(parent: Instance, group: string, step: number): { Fra
 	local rows = {}
 	for i, quest in Catalog.Quests :: { any } do
 		local slot = make("Frame", { Name = "Slot", Size = UDim2.fromOffset(823, 98), Position = UDim2.fromOffset(2, (i - 1) * step), BackgroundTransparency = 1, ZIndex = 4 }, parent)
-		local row = make("Frame", { Name = "Row", Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = if quest.have >= quest.need then hex("1f5a2b") else Theme.Row, ZIndex = 4 }, slot)
+		local row = make("Frame", { Name = "Row", Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = if quest.have >= quest.need then hex("2b6a40") else Theme.Row, ZIndex = 4 }, slot)
 		Kit.corner(row, 12)
 		Kit.stroke(row, 4)
 		Kit.tile(row, "halftone", 16, 0.9, 12, 4)
+		Kit.rim(row, 12, 2.5, if quest.have >= quest.need then hex("7fe08a") else Theme.Edge, nil, 4)
 		rows[i] = row
 		Kit.icon(row, quest.icon, 70, UDim2.new(0, 50, 0.5, 0))
 		Kit.text(row, quest.name, 15, { Size = UDim2.fromOffset(330, 22), Position = UDim2.fromOffset(100, 17), TextXAlignment = Enum.TextXAlignment.Left })
@@ -809,16 +816,29 @@ local function buildDaily()
 		local column, line = (day - 1) % 4, (day - 1) // 4
 		local last = day == #Catalog.Daily
 		local taken, today = day < Catalog.Today, day == Catalog.Today
-		local a, b = hex("7a80a0"), hex("4a4f6c")
-		if today then
+		local a, b = hex("9da0e0"), hex("4a4c96")
+		if taken then
+			a, b = hex("83859a"), hex("55566a")
+		elseif today then
 			a, b = hex("ffe14d"), hex("ff8a00")
 		elseif last then
-			a, b = hex("e29bff"), hex("ff2e9a")
+			a, b = hex("dd9bff"), hex("a030d0")
 		end
 		local card, face = Kit.card(pane.frame, a, b, day, UDim2.fromOffset(if last then 403 else 194, 206), UDim2.fromOffset(2 + column * 209, line * 222))
 		table.insert(pane.cards, card)
 		Kit.text(face, "DAY " .. day, 14, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 12) })
-		Kit.icon(face, if last then "chest" elseif gift.gems then "gem" else "coin", if last then 96 else 74, UDim2.new(0.5, 0, 0, 84))
+		if last then -- a wall, soft light and the real crate of the game (the violet one, EPIC)
+			local wall = face:FindFirstChild("Texture") :: ImageLabel
+			Art.texture(wall, "brick")
+			wall.TileSize, wall.ImageTransparency = UDim2.fromOffset(110, 110), 0.1
+			make("ImageLabel", { Name = "Light", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 88), Size = UDim2.fromOffset(330, 210), ImageColor3 = hex("e08cff"), ImageTransparency = 0.45, ZIndex = 4 }, face)
+			Art.texture(face:FindFirstChild("Light") :: ImageLabel, "glow")
+			for _, s in { { -92, 74, 26 }, { 90, 100, 18 } } do
+				local spark = make("ImageLabel", { Name = "Spark", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, s[1], 0, s[2]), Size = UDim2.fromOffset(s[3], s[3]), ImageColor3 = hex("ffe9c4"), ZIndex = 5 }, face)
+				Art.texture(spark, "glint")
+			end
+		end
+		Kit.icon(face, if last then "crate4" elseif gift.gems then "gem" else "coin", if last then 118 else 74, UDim2.new(0.5, 0, 0, 86))
 		reward(face, gift.coins, gift.gems, if today then 134 else 158)
 		if today then
 			Kit.button(face, { size = Vector2.new(150, 44), position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1), color = "green", text = "CLAIM", textSize = 14, group = "Daily", gleam = true, onClick = function(button)
@@ -829,7 +849,7 @@ local function buildDaily()
 				Windows.toast("SEE YOU TOMORROW", "gift", hex("1d6b2a"))
 			end })
 		elseif taken then
-			local cover = make("Frame", { Name = "Taken", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.5, ZIndex = 8 }, face)
+			local cover = make("Frame", { Name = "Taken", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.68, ZIndex = 8 }, face)
 			Kit.corner(cover, 12)
 			Kit.icon(cover, "check", 74, UDim2.fromScale(0.5, 0.42), nil, 9)
 		elseif last then
@@ -887,6 +907,8 @@ local function buildSettings()
 		local frame = make("Frame", { Name = "Row", Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Theme.Row, ZIndex = 4 }, slot)
 		Kit.corner(frame, 12)
 		Kit.stroke(frame, 4)
+		Kit.tile(frame, "halftone", 16, 0.9, 12, 4)
+		Kit.rim(frame, 12, 2.5, Theme.Edge, nil, 4)
 		table.insert(pane.cards, frame)
 		Kit.icon(frame, iconName, 54, UDim2.new(0, 44, 0.5, 0))
 		Kit.text(frame, text, 15, { Size = UDim2.new(0, 460, 1, 0), Position = UDim2.fromOffset(88, 1), TextXAlignment = Enum.TextXAlignment.Left })
@@ -969,7 +991,17 @@ end
 function Windows.build(screen: ScreenGui, maps: { any })
 	gui = screen
 	shade = make("TextButton", { Name = "Shade", Modal = true, Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 1, 200), Position = UDim2.fromOffset(0, -100), BackgroundColor3 = hex("060e1e"), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, screen)
-	shade.Activated:Connect(Windows.close)
+	shade.Activated:Connect(function(input: InputObject) -- beside the window closes it, a click on the window itself does not
+		local window = open
+		if window and input then
+			local panel = window.root:FindFirstChild("Panel") :: GuiObject
+			local at, from, size = input.Position, panel.AbsolutePosition, panel.AbsoluteSize
+			if at.X >= from.X and at.X <= from.X + size.X and at.Y >= from.Y and at.Y <= from.Y + size.Y then
+				return
+			end
+		end
+		Windows.close()
+	end)
 	center = Kit.area(screen, "Windows", Vector2.new(0.5, 0.5), Vector2.new(0, 14), Vector2.new(900, 590))
 	center.ZIndex = 30
 	burst = make("ImageLabel", { Name = "Burst", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(10, 10), ImageTransparency = 1, ZIndex = 1 }, center)

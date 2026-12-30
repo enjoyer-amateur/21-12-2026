@@ -199,9 +199,13 @@ function Controls.build(gui: ScreenGui)
 		end
 		shown = s.id
 		for _, pair in { { (skill.face:FindFirstChildOfClass("UIGradient") :: UIGradient), skillIcon, skillName }, { tint, flightIcon, flightName } } :: { any } do
-			pair[1].Color = ColorSequence.new(s.a, s.b)
+			pair[1].Color = ColorSequence.new(Kit.deep(s.b, 0.66), Kit.deep(s.b, 0.44))
 			Art.icon(pair[2], s.icon)
 			pair[3].Text = s.name
+		end
+		for _, plate in { skill.face, face } do
+			local rim = plate:FindFirstChild("Rim") :: Frame
+			((rim:FindFirstChildOfClass("UIStroke") :: UIStroke):FindFirstChildOfClass("UIGradient") :: UIGradient).Color = ColorSequence.new(Kit.glint(s.a), Kit.glint(s.b):Lerp(Color3.new(), 0.3))
 		end
 		FX.bump(skill.card)
 	end
