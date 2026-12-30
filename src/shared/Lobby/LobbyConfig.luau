@@ -49,12 +49,6 @@ function Config.onPad(position: Vector3): boolean
 	local x, z = math.max(math.abs(d.X) - straight, 0), math.max(math.abs(d.Z) - straight, 0)
 	return math.abs(d.Y) < 14 and x * x + z * z < (Config.PadCorner + 1) ^ 2
 end
--- The ten places on it, two rows of five. They fill up from the front, left and right in turn
-Config.Slots = {} :: { CFrame }
-for i = 1, Config.MaxPlayers do
-	Config.Slots[i] = CFrame.new(Config.Origin + Vector3.new(if i % 2 == 1 then -18 else 18, 1.72, (2 - (i - 1) // 2) * 7.2))
-end
-
 function Config.section(name: string): CFrame
 	return Config.ring(Config.Sections[name].angle, Config.SectionRadius)
 end

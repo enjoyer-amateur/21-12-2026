@@ -17,6 +17,9 @@ return {
 	ZoneSmall = { ["Oil Rig"] = true, ["Cargo Ship"] = true } :: { [string]: boolean },
 	ZoneWaitSmall = 120,
 	ZoneOut = 8, -- seconds you survive outside
+	ZoneOutWater = 16, -- ... in the water: long enough to swim to a ladder and climb up
+	MaxRounds = 9, -- if nobody wins the rounds (everybody away from the keyboard), the match still ends
+	LastBullet = 4, -- time is up but a bullet is still in the air: it may finish its flight, at most this long
 	RoundEndTime = 4,
 	ResultTime = 11,
 	Bots = 5,

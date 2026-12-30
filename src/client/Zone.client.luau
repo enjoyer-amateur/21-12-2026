@@ -56,6 +56,7 @@ end
 
 local look = RaycastParams.new()
 look.FilterType = Enum.RaycastFilterType.Include
+look.IgnoreWater = true -- the wall also pushes swimmers
 local function floorAt(from: Vector3, far: number): RaycastResult?
 	return workspace:Raycast(from, Vector3.new(0, -far, 0), look)
 end

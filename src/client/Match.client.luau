@@ -571,7 +571,7 @@ RunService.Heartbeat:Connect(function()
 	local begin = g:GetAttribute("ZoneBegin")
 	if name == "Fight" and begin and begin ~= zoneSaid and workspace:GetServerTimeNow() >= begin then
 		zoneSaid = begin
-		announce("THE ZONE CLOSES", "GET INTO THE WHITE CIRCLE", hex("d9a6ff"), 2.6)
+		announce("THE ZONE CLOSES", "STAY INSIDE THE CIRCLE", hex("d9a6ff"), 2.6)
 	end
 	local left = math.max(0, (g:GetAttribute("Ends") or 0) - workspace:GetServerTimeNow())
 	if planOpen then

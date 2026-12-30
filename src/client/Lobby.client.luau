@@ -467,7 +467,7 @@ local function votes()
 	end
 end
 
--- The start platform: a line of light round it, light in the four towers, ten places that show who is in ----
+-- The start platform: a line of light round it, light in the four towers ----
 local IDLE, READY, HURRY = Color3.fromHex("a45cff"), Color3.fromHex("7dff8a"), Color3.fromHex("ffd24a")
 local circleColor = IDLE
 local edge = (ModelLib.prop("ArcEdge", CFrame.new(Config.Origin), {}, folder):FindFirstChildWhichIsA("BasePart")) :: BasePart
@@ -480,64 +480,6 @@ for i = 1, 4 do
 		table.insert(strips, strip)
 	end
 end
-local GREEN, SEAT = Color3.fromHex("3fd873"), Color3.fromHex("5d4a92")
-type Place = { part: BasePart, icon: ImageLabel, face: ImageLabel, who: Player? }
-local places: { Place } = {}
-for i, at in Config.Slots do
-	local part = (ModelLib.prop("ArcSlot", at, {}, folder):FindFirstChildWhichIsA("BasePart")) :: BasePart
-	part.CastShadow = false
-	part.Color = SEAT
-	local plate = anchor(Vector3.zero)
-	plate.Size = Vector3.new(5, 0.05, 5)
-	plate.CFrame = at + Vector3.new(0, 0.3, 0)
-	local gui = make("SurfaceGui", { Name = "Place" .. i, Adornee = plate, Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 30, LightInfluence = 0, MaxDistance = 110, ResetOnSpawn = false }, tags)
-	local icon = Kit.icon(gui, "player", 96, UDim2.fromScale(0.5, 0.5))
-	icon.ImageTransparency = 0.55
-	local face = make("ImageLabel", { Name = "Who", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.94, 0.94), BackgroundColor3 = Color3.fromHex("1c5f38"), Visible = false }, gui) :: ImageLabel
-	Kit.corner(face, 28)
-	places[i] = { part = part, icon = icon, face = face }
-end
--- everybody who stands on the platform gets a place, with his own face on it
-local function seats()
-	local here: { [Player]: boolean } = {}
-	for _, other in Players:GetPlayers() do
-		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root and not other:GetAttribute("Map") and Config.onPad(root.Position) then
-			here[other] = true
-		end
-	end
-	for _, place in places do
-		local who = place.who
-		if who and here[who] then
-			here[who] = nil
-		elseif who then
-			place.who = nil
-			place.icon.Visible, place.face.Visible = true, false
-			place.part.Material = Enum.Material.SmoothPlastic
-			FX.tween(place.part, 0.25, { Color = SEAT })
-		end
-	end
-	for who in here do
-		for _, place in places do
-			if not place.who then
-				place.who = who
-				place.face.Image = "rbxthumb://type=AvatarHeadShot&id=" .. math.max(who.UserId, 1) .. "&w=150&h=150"
-				place.icon.Visible, place.face.Visible = false, true
-				place.part.Material = Enum.Material.Neon
-				FX.tween(place.part, 0.25, { Color = GREEN })
-				break
-			end
-		end
-	end
-end
-task.spawn(function()
-	while true do
-		if player:GetAttribute("Map") == nil then
-			seats()
-		end
-		task.wait(0.25)
-	end
-end)
 local rising = anchor(Config.Origin + Vector3.new(0, 2, 0))
 rising.Size = Vector3.new(44, 0.4, 44)
 local risers = Effects.circle(rising, IDLE)

@@ -3,6 +3,7 @@
 -- so players only download the map they play on. Shapes: tools/maps (Python) and tools/models (Sculta).
 local ServerStorage = game:GetService("ServerStorage")
 local MapBuilder = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Maps.MapBuilder)
+local MapLooks = require(script.Parent.MapLooks)
 local ModelBuilder = require(script.Parent.ModelBuilder)
 local MapModels = {}
 
@@ -17,7 +18,7 @@ local SURFACE: { [string]: Enum.Material } = {
 local WALLS = { brick = M.Brick, wood = M.WoodPlanks, white = M.Plaster, light = M.Plaster, concrete = M.Concrete, metal = M.Metal } :: { [string]: Enum.Material }
 -- "Mesh..." things are closed bodies (rocks) and need no second side, except these
 local THIN: { [string]: boolean } = { MeshFvPortalW = true, MeshFvPortalE = true, MeshCsHull = true, MeshDerailed = true, MeshTurnPit = true }
-local function surface(part: MeshPart, name: string, zone: string)
+local function surface(part: MeshPart, name: string, zone: string, look: string?)
 	if zone == "G" then
 		part.Material = M.Neon
 	elseif zone == "P" then
@@ -26,6 +27,7 @@ local function surface(part: MeshPart, name: string, zone: string)
 	elseif SURFACE[zone] then
 		part.Material = SURFACE[zone]
 	end
+	MapLooks.wear(part, look) -- a real texture from the store over all of that
 	if zone ~= "V" and (THIN[name] or string.sub(name, 1, 4) ~= "Back" and string.sub(name, 1, 4) ~= "Mesh") then
 		part.DoubleSided = true -- thin plates, frames and roofs: nobody looks through them from behind
 	end
@@ -35,7 +37,9 @@ local function surface(part: MeshPart, name: string, zone: string)
 	if zone == "V" then
 		part.Reflectance = 0.15
 	elseif zone == "N" and (name == "SnowFir" or name == "DryBush" or name == "Cactus" or string.find(name, "^Soft") ~= nil) then
-		part.Material = M.LeafyGrass
+		if not look then
+			part.Material = M.LeafyGrass
+		end
 		part.DoubleSided = true -- branches are thin, you see them from below too
 	end
 end
@@ -78,6 +82,7 @@ local function read()
 	folder = new
 	local index
 	raw, index = ModelBuilder.read(script.Parent.MapModelData)
+	MapLooks.check()
 	for _, row in index.Meshes do
 		local name = string.match(row[1], "^(.+)|") :: string
 		local list = rows[name] or {}
@@ -104,11 +109,15 @@ end
 local function make(row: any)
 	local name, zone, tile = string.match(row[1], "^(.+)|(%a)(%d*)$")
 	local hard = solid(name :: string, zone :: string, tonumber(tile) or 0)
-	local ok, part = pcall(ModelBuilder.piece, raw, row, hard)
+	local look = MapLooks.piece(name :: string, zone :: string)
+	local gain = MapLooks.gain(look)
+	local painted = zone == "P" -- its colour comes later (MapBuilder), so it gets brighter there
+	local ok, part = pcall(ModelBuilder.piece, raw, row, hard, { gain = if painted then Vector3.one else gain, dirty = MapLooks.dirty(name :: string, zone :: string) })
 	if ok then
 		part:SetAttribute("Solid", if hard then true else nil)
 		part:SetAttribute("Zone", zone)
-		surface(part, name :: string, zone :: string)
+		part:SetAttribute("Gain", if painted then gain else nil)
+		surface(part, name :: string, zone :: string, look)
 		part.CastShadow = shadow(row, name :: string, zone :: string)
 		local list = pieces[name :: string] or {}
 		pieces[name :: string] = list
@@ -127,7 +136,9 @@ end
 function MapModels.need(index: number, quiet: boolean?, step: ((number) -> ())?)
 	read()
 	local list, seen = {}, {}
-	for _, name in MapBuilder.Data[index].Names do
+	local names = table.clone(MapBuilder.Data[index].Names)
+	table.move(MapBuilder.extraNames(index), 1, 20, #names + 1, names)
+	for _, name in names do
 		if not seen[name] then
 			seen[name] = true
 			for _, row in rows[name] or {} do

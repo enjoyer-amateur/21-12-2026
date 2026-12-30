@@ -12,6 +12,8 @@ local ModelLib = require(Shared.ModelLib)
 local Nature = require(Shared.Lobby.Nature)
 local Smoke = require(Shared.Maps.SmokeConfig)
 local Zone = require(Shared.Zone)
+local Water = require(Shared.Maps.WaterConfig)
+local MapLooks = require(script.Parent.MapLooks)
 local MapModels = require(script.Parent.MapModels)
 
 local Match = {}
@@ -238,22 +240,35 @@ local function zone(g: Game, fight: number, keep: boolean?)
 	if not keep and pick == last then -- never the same place twice in a row
 		pick = pick % #places + 1
 	end
-	local size = 0
-	for _, spot in map.Hides do
-		size = math.max(size, math.sqrt(spot[1] ^ 2 + spot[3] ^ 2))
-	end
-	for _, spot in { map.Spawn, map.SpawnRed } do
-		size = math.max(size, math.sqrt(spot.X ^ 2 + spot.Z ^ 2) + 12)
-	end
 	g.info:SetAttribute("ZonePlace", pick)
-	g.info:SetAttribute("ZoneFrom", Vector3.new(0, 0, size + 14))
+	g.info:SetAttribute("ZoneFrom", Vector3.new(0, 0, Water.radius(g.index)))
 	local small = Config.ZoneSmall[map.Name] -- see MatchConfig
 	g.info:SetAttribute("ZoneTo", Vector3.new(places[pick][1], places[pick][3], Config.ZoneSize[map.Name] or 110))
 	g.info:SetAttribute("ZoneBegin", fight + (if small then Config.ZoneWaitSmall else Config.ZoneWait))
 	g.info:SetAttribute("ZoneEnd", fight + Config.ZoneStop)
 end
 
+-- Smoke from the last round is gone when the next one starts
+local function air(g: Game)
+	local smokes = workspace:FindFirstChild("Smokes")
+	local middle = MapBuilder.origin(g.index)
+	for _, cloud in if smokes then smokes:GetChildren() else {} do
+		local center = cloud:GetAttribute("Center")
+		if typeof(center) == "Vector3" and (center - middle).Magnitude < 1200 then
+			cloud:Destroy()
+		end
+	end
+end
+local function inFlight(g: Game): boolean
+	for _, player in g.players do
+		if player:GetAttribute("InFlight") and not player:GetAttribute("Out") then
+			return true
+		end
+	end
+	return false
+end
 local function round(g: Game, number: number)
+	air(g)
 	g.swapped = number > Config.SwapAfter and not g.ffa
 	g.info:SetAttribute("Round", number)
 	g.info:SetAttribute("Winner", nil)
@@ -311,7 +326,7 @@ local function round(g: Game, number: number)
 			winner = if left.Blue > 0 then "Blue" elseif left.Red > 0 then "Red" else nil
 			break
 		end
-		if now() >= stop then -- time is up: the team with more players wins, alone you have to find all of them
+		if now() >= stop and not (inFlight(g) and now() < stop + Config.LastBullet) then -- time is up: the team with more players wins, alone you have to find all of them
 			if g.solo then
 				winner = "Red"
 			elseif not g.ffa and left.Blue ~= left.Red then
@@ -331,7 +346,10 @@ local function round(g: Game, number: number)
 	rest(g, Config.RoundEndTime)
 end
 
-local function done(g: Game): boolean
+local function done(g: Game, played: number): boolean
+	if played >= Config.MaxRounds then
+		return true
+	end
 	local need = if g.solo then Config.SoloRounds else Config.RoundsToWin
 	if g.ffa then
 		for _, player in g.players do
@@ -344,7 +362,9 @@ local function done(g: Game): boolean
 	return (g.info:GetAttribute("Blue") or 0) >= need or (g.info:GetAttribute("Red") or 0) >= need
 end
 
+local safe: { [Player]: CFrame } = {} -- the last good place where somebody stood
 local function clean(player: Player)
+	safe[player] = nil
 	for _, name in { "Map", "Loading", "Side", "Out", "Place", "FreeForAll", "ExtraSmoke", "Kills", "Falls", "Rounds", "Jammed", "SkillReady", "ZoneOut" } do
 		player:SetAttribute(name, nil)
 	end
@@ -383,13 +403,22 @@ local function finish(g: Game)
 		local best, most = nil, 0
 		local blue, red = g.info:GetAttribute("Blue") or 0, g.info:GetAttribute("Red") or 0
 		local winner = if blue > red then "Blue" elseif red > blue then "Red" else "Draw"
+		local top, second = 0, 0
+		for _, player in if g.ffa then g.players else {} do -- everyone for himself and nobody reached the number of rounds: the most rounds win
+			local rounds = player:GetAttribute("Rounds") or 0
+			if rounds > top then
+				top, second, winner = rounds, top, player.DisplayName
+			elseif rounds > second then
+				second = rounds
+			end
+		end
+		if g.ffa and top == second then
+			winner = "Draw"
+		end
 		for _, player in g.players do
 			local kills = player:GetAttribute("Kills") or 0
 			if kills > most then
 				best, most = player, kills
-			end
-			if g.ffa and (player:GetAttribute("Rounds") or 0) >= Config.RoundsToWin then
-				winner = player.DisplayName
 			end
 		end
 		if g.info:GetAttribute("Gone") and g.players[1] then
@@ -447,7 +476,11 @@ function Match.start(index: number, group: { Player })
 		MapModels.need(index, false, function(q)
 			info:SetAttribute("Built", q * 0.75)
 		end)
-		local place = MapBuilder.build(index, MapModels.Pieces, Nature.plant)
+		local place = MapBuilder.build(index, MapModels.Pieces, Nature.plant, function(part, kind)
+			local look = MapLooks.kind(kind)
+			part.Color = MapLooks.bright(part.Color, MapLooks.gain(look))
+			MapLooks.wear(part, look)
+		end, game:GetService("ServerStorage"):FindFirstChild("MapProps"))
 		info:SetAttribute("Built", 1)
 		place:SetAttribute("Count", #place:GetChildren())
 		place.Parent = maps
@@ -482,17 +515,20 @@ function Match.start(index: number, group: { Player })
 		end
 		connection:Disconnect()
 		local number = 0
-		while not g.over and not done(g) and not info:GetAttribute("Gone") do
+		while not g.over and not done(g, number) and not info:GetAttribute("Gone") do
 			number += 1
-			round(g, number)
+			local ok, problem = pcall(round, g, number)
+			if not ok then -- never leave people on a map that doesn't go on
+				warn("Round stopped: " .. tostring(problem))
+				break
+			end
 		end
 		finish(g)
 	end)
 end
 
 Players.PlayerRemoving:Connect(Match.leave)
--- Falling into the sea or off a roof ends your round, leaving the map is not possible
-local safe: { [Player]: CFrame } = {}
+-- The sea is not the end: you swim to a ladder (WaterConfig). Leaving the map is not possible
 Players.PlayerRemoving:Connect(function(player)
 	safe[player] = nil
 end)
@@ -527,11 +563,14 @@ local function follow(g: Game, x: number, z: number, r: number)
 			local params = RaycastParams.new()
 			params.FilterType = Enum.RaycastFilterType.Include
 			params.FilterDescendantsInstances = { g.place :: Instance, workspace.Terrain }
-			local a, d = rng:NextNumber(0, 2 * math.pi), rng:NextNumber(4, to.Z - 6)
-			local from = origin + Vector3.new(to.X + math.cos(a) * d, 60, to.Y + math.sin(a) * d)
-			local floor = workspace:Raycast(from, Vector3.new(0, -140, 0), params)
-			if floor then
-				bot:PivotTo(CFrame.new(floor.Position + Vector3.new(0, 2.8, 0)) * CFrame.Angles(0, a, 0))
+			for _ = 1, 12 do -- not into the water
+				local a, d = rng:NextNumber(0, 2 * math.pi), rng:NextNumber(4, to.Z - 6)
+				local from = origin + Vector3.new(to.X + math.cos(a) * d, 60, to.Y + math.sin(a) * d)
+				local floor = workspace:Raycast(from, Vector3.new(0, -140, 0), params)
+				if floor and floor.Material ~= Enum.Material.Water and floor.Instance.Name ~= "Seabed" then
+					bot:PivotTo(CFrame.new(floor.Position + Vector3.new(0, 2.8, 0)) * CFrame.Angles(0, a, 0))
+					break
+				end
 			end
 		end
 	end
@@ -552,15 +591,13 @@ task.spawn(function()
 				if root and g.phase == "Fight" and not player:GetAttribute("Out") then
 					local map = MapBuilder.Data[index]
 					local at = root.Position - MapBuilder.origin(index)
-					if at.Y < map.Fall then
-						Match.eliminate(player, nil)
-						continue
-					elseif not map.Sea and (math.abs(at.X) > map.Wide / 2 + 6 or math.abs(at.Z) > map.Deep / 2 + 6) then -- outside of the map, however he did it: back to the last good place
+					local below = at.Y < (if map.Sea then map.Water[1][5] - 40 else map.Fall)
+					if below or not map.Sea and (math.abs(at.X) > map.Wide / 2 + 6 or math.abs(at.Z) > map.Deep / 2 + 6) then -- outside of the map or under it, however he did it: back to the last good place
 						root.AssemblyLinearVelocity = Vector3.zero
 						;(player.Character :: Model):PivotTo(safe[player] or start(g, player))
 					elseif math.abs(at.X) < map.Wide / 2 - 4 and math.abs(at.Z) < map.Deep / 2 - 4 then
 						local humanoid = (player.Character :: Model):FindFirstChildOfClass("Humanoid")
-						if humanoid and humanoid.FloorMaterial ~= Enum.Material.Air then
+						if humanoid and humanoid.FloorMaterial ~= Enum.Material.Air and humanoid.FloorMaterial ~= Enum.Material.Water and not Water.level(index, at) then
 							safe[player] = root.CFrame
 						end
 					end
@@ -568,7 +605,8 @@ task.spawn(function()
 					local out = player:GetAttribute("ZoneOut") :: number?
 					if x and math.sqrt((at.X - x) ^ 2 + (at.Z - z) ^ 2) > r + 2.5 then
 						if not out then
-							player:SetAttribute("ZoneOut", now() + Config.ZoneOut)
+							local wet = Water.level(index, at - Vector3.new(0, 1.5, 0))
+							player:SetAttribute("ZoneOut", now() + (if wet then Config.ZoneOutWater else Config.ZoneOut))
 						elseif now() >= out then
 							player:SetAttribute("ZoneOut", nil)
 							Match.eliminate(player, nil, "zone")

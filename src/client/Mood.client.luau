@@ -1,51 +1,38 @@
 --!strict
--- Every map has its own light, air and weather. Only on your own screen, so matches on different maps don't disturb each other.
+-- Every map has the dark, foggy mood of the lobby in its own colour: light, fog, water, fires, snow. Only on your own screen.
+-- Too dark or too bright: LIGHT. How far you can see: SIGHT. The fog layers, ash, moon and moving trees: client/MapAir.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Effects = require(script.Parent:WaitForChild("Effects"))
+local Quality = require(script.Parent:WaitForChild("Quality"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Extras = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps"):WaitForChild("Extras"))
+local MapAir = require(script.Parent:WaitForChild("MapAir"))
 local MapBuilder = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps"):WaitForChild("MapBuilder"))
 local player = Players.LocalPlayer
 local hex, rgb = Color3.fromHex, Color3.fromRGB
 local emitter, fade = Effects.emitter, Effects.fade
 
-type Mood = { light: { [string]: any }, air: { [string]: any }, colour: { [string]: any }, sun: number?, bloom: number?, weather: string?, ground: { [string]: string }?, water: { string | number }? }
+local LIGHT = 1 -- 1 = as made, 1.3 = brighter, 0.8 = darker
+local SIGHT = 540 -- studs until there is only fog. A map is about 480 long, so you see people everywhere, far ones paler
+
+-- fog: colour of the fog and the sky. inside, outside: light in rooms and in the open. moon: how strong the light from above is
+type Mood = { fog: string, inside: Color3, outside: Color3, moon: number, tint: Color3, bits: string, weather: string?, ground: { [string]: string }?, water: { string | number }? }
 local Moods: { [string]: Mood } = {
-	["Oil Rig"] = { -- evening at sea
-		light = { ClockTime = 17.1, GeographicLatitude = 18, Brightness = 2.3, Ambient = rgb(98, 88, 104), OutdoorAmbient = rgb(132, 122, 142), ColorShift_Top = rgb(70, 38, 6) },
-		air = { Density = 0.3, Offset = 0.15, Color = rgb(244, 196, 150), Decay = rgb(120, 104, 150), Glare = 0.35, Haze = 1.5 },
-		colour = { TintColor = rgb(255, 242, 226), Saturation = 0.1, Contrast = 0.06 }, sun = 0.07, water = { "1f4a5c", 0.25, 0.28, 12 } },
-	["Hydro Dam"] = { -- clear morning, mist over the river
-		light = { ClockTime = 9.3, GeographicLatitude = 30, Brightness = 2.4, Ambient = rgb(92, 102, 118), OutdoorAmbient = rgb(128, 142, 158), ColorShift_Top = rgb(30, 24, 8) },
-		air = { Density = 0.31, Offset = 0.1, Color = rgb(202, 224, 236), Decay = rgb(110, 146, 170), Glare = 0.1, Haze = 1.2 },
-		colour = { TintColor = rgb(250, 255, 252), Saturation = 0.1, Contrast = 0.05 }, weather = "mist",
-		ground = { Grass = "79a84a", LeafyGrass = "64853a", Rock = "7d7f7c", Ground = "8a7656", Mud = "6d5c45" }, water = { "2f7f86", 0.45, 0.12, 8 } },
-	["Airport"] = { -- golden hour, the lamps are on
-		light = { ClockTime = 17.35, GeographicLatitude = 34, Brightness = 2.1, Ambient = rgb(96, 92, 112), OutdoorAmbient = rgb(128, 122, 142), ColorShift_Top = rgb(62, 36, 8) },
-		air = { Density = 0.29, Offset = 0.2, Color = rgb(250, 210, 168), Decay = rgb(130, 116, 160), Glare = 0.3, Haze = 1.7 },
-		colour = { TintColor = rgb(255, 245, 232), Saturation = 0.06, Contrast = 0.06 }, sun = 0.06,
-		ground = { Grass = "8aa84e", LeafyGrass = "768f42", Asphalt = "5a5d62", Concrete = "a9a7a2", Pavement = "9c9a93", Ground = "8f7d5e" } },
-	["Rocket Base"] = { -- hot desert afternoon
-		light = { ClockTime = 15.2, GeographicLatitude = 22, Brightness = 2.6, Ambient = rgb(112, 98, 92), OutdoorAmbient = rgb(146, 132, 124), ColorShift_Top = rgb(44, 28, 4) },
-		air = { Density = 0.3, Offset = 0.1, Color = rgb(242, 214, 176), Decay = rgb(190, 142, 104), Glare = 0.2, Haze = 1.6 },
-		colour = { TintColor = rgb(255, 248, 236), Saturation = 0.05, Contrast = 0.06 }, sun = 0.04, weather = "dust",
-		ground = { Sand = "dcb57c", Sandstone = "bd7f4d", Rock = "a8764f", Ground = "b08a5c", Asphalt = "6a635c", Concrete = "b3aa9c" } },
-	["Rail Yard"] = { -- grey day in the city
-		light = { ClockTime = 11.2, GeographicLatitude = 48, Brightness = 1.55, Ambient = rgb(102, 106, 114), OutdoorAmbient = rgb(140, 146, 154), ColorShift_Top = rgb(6, 8, 12) },
-		air = { Density = 0.36, Offset = 0.25, Color = rgb(196, 204, 210), Decay = rgb(132, 144, 156), Glare = 0, Haze = 2.3 },
-		colour = { TintColor = rgb(246, 250, 255), Saturation = -0.04, Contrast = 0.07 }, weather = "mist",
-		ground = { Ground = "857868", Mud = "6b6156", Grass = "76914c", Slate = "6d6b69", Pavement = "8d8b86", Cobblestone = "7b7a77", Asphalt = "55575a" } },
-	["Cargo Ship"] = { -- bright day on the ocean
-		light = { ClockTime = 13.4, GeographicLatitude = 26, Brightness = 2.6, Ambient = rgb(90, 100, 122), OutdoorAmbient = rgb(126, 140, 166), ColorShift_Top = rgb(24, 20, 6) },
-		air = { Density = 0.26, Offset = 0.1, Color = rgb(196, 224, 246), Decay = rgb(96, 148, 200), Glare = 0.15, Haze = 1 },
-		colour = { TintColor = rgb(252, 254, 255), Saturation = 0.12, Contrast = 0.06 }, sun = 0.04, water = { "1d5f8a", 0.3, 0.2, 10 } },
-	["Frost Valley"] = { -- cold blue afternoon, snow falls, warm windows. Darker than you think, because everything is white
-		light = { ClockTime = 16.4, GeographicLatitude = 42, Brightness = 1.7, Ambient = rgb(84, 96, 122), OutdoorAmbient = rgb(108, 124, 154), ColorShift_Top = rgb(26, 14, 2) },
-		air = { Density = 0.33, Offset = 0.15, Color = rgb(196, 212, 236), Decay = rgb(116, 136, 178), Glare = 0.1, Haze = 1.8 },
-		colour = { TintColor = rgb(240, 246, 255), Saturation = 0.04, Contrast = 0.08 }, weather = "snow",
-		ground = { Snow = "e6eefb", Ice = "9fc4de", Glacier = "bfd8ea", Rock = "70747d", Slate = "5f636c", Ground = "8d8577" }, water = { "3b7f9c", 0.35, 0.05, 4 } },
+	["Oil Rig"] = { fog = "343c47", inside = rgb(74, 78, 88), outside = rgb(84, 90, 102), moon = 1, tint = rgb(243, 248, 255), bits = "ash", water = { "152a35", 0.2, 0.32, 13 } },
+	["Hydro Dam"] = { fog = "3a4444", inside = rgb(73, 78, 78), outside = rgb(86, 93, 93), moon = 1.05, tint = rgb(243, 253, 248), bits = "leaves",
+		ground = { Grass = "5d7044", LeafyGrass = "4e5f38", Rock = "70736f", Ground = "6d5f4c", Mud = "574c3d" }, water = { "1f4a4e", 0.35, 0.14, 8 } },
+	["Airport"] = { fog = "453d47", inside = rgb(80, 74, 80), outside = rgb(95, 88, 95), moon = 1.05, tint = rgb(255, 247, 246), bits = "leaves",
+		ground = { Grass = "66703f", LeafyGrass = "566035", Asphalt = "54565c", Concrete = "918f8c", Pavement = "88867f", Ground = "756750" } },
+	["Rocket Base"] = { fog = "4c4039", inside = rgb(84, 76, 70), outside = rgb(98, 89, 81), moon = 1.05, tint = rgb(255, 247, 238), bits = "sand",
+		ground = { Sand = "a88c66", Sandstone = "8e6343", Rock = "7f5e47", Ground = "86694a", Asphalt = "5c5651", Concrete = "958e84" } },
+	["Rail Yard"] = { fog = "3d3e48", inside = rgb(75, 76, 84), outside = rgb(88, 89, 99), moon = 1, tint = rgb(247, 248, 255), bits = "leaves",
+		ground = { Ground = "6f6558", Mud = "5b5249", Grass = "5c6b40", Slate = "605f5e", Pavement = "7c7a76", Cobblestone = "6d6c6a", Asphalt = "4f5154" } },
+	["Cargo Ship"] = { fog = "323b4c", inside = rgb(72, 78, 94), outside = rgb(82, 90, 110), moon = 1, tint = rgb(243, 247, 255), bits = "ash", water = { "13293f", 0.22, 0.26, 11 } },
+	["Frost Valley"] = { fog = "525a6e", inside = rgb(68, 74, 90), outside = rgb(74, 82, 102), moon = 0.8, tint = rgb(240, 246, 255), bits = "ash", weather = "snow", -- everything is white, so less light
+		ground = { Snow = "c3cbdc", Ice = "86a8c0", Glacier = "a3bbcd", Rock = "646872", Slate = "565a63", Ground = "77705f" }, water = { "2a5a70", 0.3, 0.05, 4 } },
 }
 
 -- Colours of the ground and the water, per map. Everything not named keeps its normal colour.
@@ -81,36 +68,13 @@ local function apply(thing: Instance?, values: { [string]: any })
 		(thing :: any)[name] = value
 	end
 end
-local air: Atmosphere, colour: ColorCorrectionEffect, rays: SunRaysEffect?
--- What all maps share: the day sky and softer shine. The lobby has fog (server/Atmosphere)
-local DAY = { SkyboxBk = 6778646360, SkyboxDn = 6778658683, SkyboxFt = 6778648039, SkyboxLf = 6778649136, SkyboxRt = 6778650519, SkyboxUp = 6778658364 }
-local MAPS = {
-	light = { FogStart = 0, FogEnd = 100000, EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.4, ShadowSoftness = 0.25 },
-	sky = { SunAngularSize = 12, MoonAngularSize = 9, StarCount = 1500, CelestialBodiesShown = true } :: { [string]: any },
-	bloom = { Intensity = 0.35, Size = 18, Threshold = 1.7 },
-}
-for side, id in DAY do
-	MAPS.sky[side] = "rbxassetid://" .. string.format("%d", id)
-end
-local sky: Sky?, bloom: BloomEffect?
 local function lobbyLook() -- taken when the first match starts, then the server is surely ready
-	air = ReplicatedStorage:WaitForChild("MapAir") :: Atmosphere
-	colour = Lighting:WaitForChild("Colours") :: ColorCorrectionEffect
-	rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
-	keep(Lighting, { "ClockTime", "GeographicLatitude", "Brightness", "Ambient", "OutdoorAmbient", "ColorShift_Top", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "ShadowSoftness", "FogColor", "FogStart", "FogEnd" })
-	sky = Lighting:FindFirstChildOfClass("Sky")
-	bloom = Lighting:FindFirstChildOfClass("BloomEffect")
-	if sky then
-		keep(sky, { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp", "SunAngularSize", "MoonAngularSize", "StarCount", "CelestialBodiesShown" })
-	end
-	if bloom then
-		keep(bloom, { "Intensity", "Size", "Threshold" })
-	end
-	keep(air, { "Density", "Offset", "Color", "Decay", "Glare", "Haze" })
+	local colour = Lighting:WaitForChild("Colours") :: ColorCorrectionEffect
+	keep(Lighting, { "Brightness", "Ambient", "OutdoorAmbient", "ColorShift_Top", "FogColor", "FogStart", "FogEnd" })
 	keep(colour, { "TintColor", "Saturation", "Contrast" })
-	if rays then
-		keep(rays, { "Intensity" })
-	end
+end
+local function lit(c: Color3): Color3
+	return Color3.new(math.min(c.R * LIGHT, 1), math.min(c.G * LIGHT, 1), math.min(c.B * LIGHT, 1))
 end
 
 -- Fire, smoke and steam at fixed places ------------------------------------------------
@@ -207,6 +171,19 @@ local Fixed: { [string]: (Vector3, number) -> () } = {
 	end,
 }
 
+-- A meteor that came down: heat, embers, small flames between the stones and a high column of smoke you see from far away
+local function meteor(at: Vector3, s: number)
+	local p = spot(at + Vector3.new(0, 3.4 * s, 0), Vector3.new(5, 2.5, 5) * s)
+	emitter(p, "puff", { Enabled = true, Rate = 5, Color = ColorSequence.new(hex("4d4643"), hex("2a282b")), LightEmission = 0, LightInfluence = 0.5, Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(6 * s, 9 * s), SpreadAngle = Vector2.new(7, 7), Acceleration = Vector3.new(1.1, 0.5, 0.5), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-10, 10),
+		Size = n({ k(0, 3.5 * s), k(0.3, 9 * s), k(1, 21 * s) }), Transparency = n({ k(0, 1), k(0.1, 0.5), k(0.6, 0.6), k(1, 1) }), ZOffset = -1 })
+	emitter(p, "glow", { Enabled = true, Rate = 14, Color = EMBER, LightEmission = 1, Brightness = 3.5, Lifetime = NumberRange.new(1.4, 3), Speed = NumberRange.new(3, 8), SpreadAngle = Vector2.new(40, 40), Acceleration = Vector3.new(0.8, 1.2, 0.4), Drag = 0.6, Size = n({ k(0, 0.2), k(0.7, 0.15), k(1, 0) }), Transparency = n(0, 0.2) })
+	emitter(p, "glow", { Enabled = true, Rate = 3, LockedToPart = true, Color = ColorSequence.new(hex("ff8a35")), LightEmission = 1, Brightness = 1.4, Lifetime = NumberRange.new(0.9, 1.4), Speed = NumberRange.new(0), Size = n(13 * s), Transparency = fade(0.82, 1) })
+	for i = 1, 3 do
+		local a = i * 2.2 + at.X
+		fire(at + Vector3.new(math.cos(a) * 4.9, 0.7, math.sin(a) * 4.9) * s, 0.55 * s, 1.5, 0.9, 0)
+	end
+end
+
 -- Weather follows the camera
 local cloud: Part? = nil
 local lift = Vector3.zero
@@ -216,12 +193,6 @@ local function weather(kind: string?)
 		local p = spot(Vector3.zero, Vector3.new(110, 1, 110))
 		lift = Vector3.new(0, 34, 0)
 		emitter(p, "glow", { Enabled = true, Rate = 420, Color = ColorSequence.new(Color3.new(1, 1, 1)), LightEmission = 0.25, LightInfluence = 0.6, EmissionDirection = Enum.NormalId.Bottom, Lifetime = NumberRange.new(5, 7), Speed = NumberRange.new(7, 11), SpreadAngle = Vector2.new(18, 18), Acceleration = Vector3.new(1.2, 0, 0.6), Size = n(0.24), Transparency = fade(0.12) })
-		cloud = p
-	elseif kind == "dust" or kind == "mist" then
-		local p = spot(Vector3.zero, Vector3.new(170, 6, 170))
-		lift = Vector3.new(0, -2, 0)
-		local dusty = kind == "dust"
-		emitter(p, "haze", { Enabled = true, Rate = if dusty then 9 else 6, Color = ColorSequence.new(if dusty then hex("dcb888") else hex("dfe6ea")), LightEmission = 0, LightInfluence = 0.9, Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(2, 5), SpreadAngle = Vector2.new(180, 180), Acceleration = if dusty then Vector3.new(1.5, 0.1, 0.4) else Vector3.zero, Size = n(6, 10), Transparency = fade(if dusty then 0.86 else 0.88) })
 		cloud = p
 	end
 end
@@ -244,6 +215,14 @@ RunService.Heartbeat:Connect(function()
 end)
 
 local shown: number? = nil
+local last = 0
+RunService.PreRender:Connect(function()
+	local t = os.clock()
+	if shown and not (Quality.Low and t - last < 1 / 32) then
+		MapAir.step(t, math.min(t - last, 0.1), workspace.CurrentCamera.CFrame.Position, shown)
+		last = t
+	end
+end)
 local function change()
 	local index = player:GetAttribute("Map") :: number?
 	if index == shown then
@@ -263,20 +242,13 @@ local function change()
 	local map = index and MapBuilder.Data[index]
 	local mood = map and Moods[map.Name]
 	land(mood)
-	if air then
-		air.Parent = if mood then Lighting else ReplicatedStorage
-	end
-	workspace.GlobalWind = if mood then Vector3.new(4, 0, 2) else Vector3.new(1.8, 0, 0.9)
+	MapAir.stop()
 	if not map or not mood or not index then
 		return
 	end
-	apply(Lighting, MAPS.light)
-	apply(sky, MAPS.sky)
-	apply(bloom, MAPS.bloom)
-	apply(Lighting, mood.light)
-	apply(air, mood.air)
-	apply(colour, mood.colour)
-	apply(rays, { Intensity = mood.sun or 0.02 })
+	local fog = hex(mood.fog)
+	apply(Lighting, { Brightness = mood.moon * LIGHT, Ambient = lit(mood.inside), OutdoorAmbient = lit(mood.outside), ColorShift_Top = rgb(4, 6, 16), FogColor = lit(fog), FogStart = 24, FogEnd = SIGHT })
+	apply(Lighting:FindFirstChild("Colours"), { TintColor = mood.tint, Saturation = -0.12, Contrast = 0.08 })
 	local origin = MapBuilder.origin(index)
 	for _, e in map.Effects do
 		local make = Fixed[e[1]]
@@ -284,19 +256,25 @@ local function change()
 			make(origin + Vector3.new(e[2], e[3], e[4]), e[5])
 		end
 	end
+	for _, e in Extras[map.Name] or {} do -- crashed meteors still burn
+		if string.sub(e[1], 1, 6) == "Meteor" then
+			meteor(origin + Vector3.new(e[2], e[3], e[4]), e[6])
+		end
+	end
 	if map.Sea then -- the real water ends 1000 studs away, from there plates in its colour go on to the horizon
 		local top = map.Water[1][5]
-		local colour = hex(if mood.water then mood.water[1] :: string else "1d5f8a"):Lerp(mood.air.Color, 0.12)
+		local colour = hex(if mood.water then mood.water[1] :: string else "13293f"):Lerp(fog, 0.25)
 		for x = -3, 3 do
 			for z = -3, 3 do
 				if x ~= 0 or z ~= 0 then
 					local p = spot(origin + Vector3.new(x * 2000, top - 0.6, z * 2000), Vector3.new(2000, 1, 2000))
-					p.Transparency, p.Color, p.Material, p.Reflectance = 0, colour, Enum.Material.SmoothPlastic, 0.12
+					p.Transparency, p.Color, p.Material, p.Reflectance = 0, colour, Enum.Material.SmoothPlastic, 0.05
 				end
 			end
 		end
 	end
 	weather(mood.weather)
+	MapAir.start(index, map, origin, lit(fog), mood.bits)
 end
 player:GetAttributeChangedSignal("Map"):Connect(change)
 change()

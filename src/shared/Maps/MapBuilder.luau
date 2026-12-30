@@ -2,6 +2,8 @@
 -- Turns the map data into a real place: collision parts, models over them, lamps, signs, trees, water.
 -- A map is only built while somebody plays on it. Every map has its own spot far away from the lobby.
 local MapData = require(script.Parent.MapData)
+local Water = require(script.Parent.WaterConfig)
+local Extras = require(script.Parent.Extras)
 
 local MapBuilder = {}
 MapBuilder.Data = MapData
@@ -21,7 +23,8 @@ function MapBuilder.origin(index: number): Vector3
 	return Vector3.new(4200 + (index - 1) % 3 * 3200, 200, -4200 + (index - 1) // 3 * 3200)
 end
 
-local function solid(origin: Vector3, p: { number }, map: any): BasePart
+type Dress = (part: BasePart, kind: string) -> ()
+local function solid(origin: Vector3, p: { number }, map: any, dress: Dress?): BasePart
 	local shape, x, y, z, w, h, d, turn, color, kind = table.unpack(p)
 	local cf = CFrame.new(origin + Vector3.new(x, y, z)) * CFrame.Angles(0, math.rad(turn), 0)
 	local part: BasePart
@@ -58,6 +61,9 @@ local function solid(origin: Vector3, p: { number }, map: any): BasePart
 	part.Color = Color3.fromHex(map.Colors[color])
 	part.Material = MATERIALS[name] or M.SmoothPlastic
 	part.Transparency = if kind == UNDER then 1 else SEE_THROUGH[name] or 0
+	if dress and part.Transparency < 0.05 then
+		dress(part, name)
+	end
 	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	if kind == UNDER then
 		part.CanTouch, part.CastShadow = false, false
@@ -68,6 +74,25 @@ local function solid(origin: Vector3, p: { number }, map: any): BasePart
 		part.CastShadow = kind == LEAVES
 	end
 	return part
+end
+
+-- Fences: posts and rails are a model, the net between them is a picture you can see through (free store texture "Hi-Res Seamless Fence")
+local NETS: { [string]: { number } } = { Fence20 = { 0.45, 7.9, 0 }, SoftFence20 = { 0.5, 8.1, 0 } } -- from, to, depth
+local function net(base: CFrame, scale: Vector3, n: { number }, parent: Instance)
+	local p = Instance.new("Part")
+	p.Name = "Net"
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Transparency = 1
+	p.Size = Vector3.new(20 * scale.X, (n[2] - n[1]) * scale.Y, 0.05)
+	p.CFrame = base * CFrame.new(0, (n[1] + n[2]) / 2 * scale.Y, n[3])
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local t = Instance.new("Texture")
+		t.Face, t.Texture = face, "rbxassetid://163389900"
+		t.StudsPerTileU, t.StudsPerTileV = 1.7, 1.7
+		t.Color3 = Color3.fromHex("c4ccd2")
+		t.Parent = p
+	end
+	p.Parent = parent
 end
 
 -- One model: the paint gets its colour, the rest brings its own colours, "G" glows
@@ -83,9 +108,13 @@ local function model(origin: Vector3, p: { any }, map: any, pieces: { [string]: 
 		part.Size = template.Size * scale
 		part.CFrame = base * CFrame.new((template:GetAttribute("Middle") :: Vector3) * scale)
 		if template:GetAttribute("Zone") == "P" and p[6] ~= 0 then
-			part.Color = Color3.fromHex(p[6])
+			local c, gain = Color3.fromHex(p[6]), (template:GetAttribute("Gain") or Vector3.one) :: Vector3
+			part.Color = Color3.new(math.min(c.R * gain.X, 1), math.min(c.G * gain.Y, 1), math.min(c.B * gain.Z, 1))
 		end
 		part.Parent = parent
+	end
+	if NETS[name] then
+		net(base, scale, NETS[name], parent)
 	end
 	for _, s in map.Shapes[p[1]] or {} do -- what you bump into (tools/maps/solids.py)
 		local kind, x, y, z, w, h, d = table.unpack(s)
@@ -173,8 +202,83 @@ local function ladder(origin: Vector3, p: { number }, parent: Instance)
 	truss.Parent = parent
 end
 
--- Server only. pieces: the finished meshes by model name (server/MapModels), plant: puts a tree (Lobby/Nature)
-function MapBuilder.build(index: number, pieces: { [string]: { MeshPart } }, plant: (Instance, string, CFrame, number, boolean?) -> ()): Model
+-- What the storm left there (Extras): own models, or free store models that wait in ServerStorage.MapProps
+local OWN: { [string]: string } = { MeteorA = "MeshMeteorA", MeteorB = "MeshMeteorB", TankTrap = "MeshTankTrap", RuinWall = "MeshRuinWall" }
+-- which models a map needs because of that (server/MapModels)
+function MapBuilder.extraNames(index: number): { string }
+	local list, seen = {}, {}
+	for _, e in Extras[MapData[index].Name] or {} do
+		local name = OWN[e[1]]
+		if name and not seen[name] then
+			seen[name] = true
+			table.insert(list, name)
+		end
+	end
+	return list
+end
+local function extra(origin: Vector3, e: { any }, pieces: { [string]: { MeshPart } }, props: Instance?, parent: Instance)
+	local kind, scale = e[1] :: string, e[6] :: number
+	local base = CFrame.new(origin + Vector3.new(e[2], e[3], e[4])) * CFrame.Angles(0, math.rad(e[5]), 0)
+	local own = OWN[kind]
+	if own then
+		for _, template in pieces[own] or {} do
+			local part = template:Clone()
+			part.Name = own
+			local hard = template:GetAttribute("Solid") == true
+			part.CanCollide, part.CanQuery = hard, hard
+			part.Size = template.Size * scale
+			part.CFrame = base * CFrame.new((template:GetAttribute("Middle") :: Vector3) * scale)
+			part.Parent = parent
+		end
+		return
+	end
+	local prop = props and props:FindFirstChild(kind) :: Model?
+	if prop then
+		local m = prop:Clone()
+		if scale ~= 1 then
+			m:ScaleTo(scale)
+		end
+		m:PivotTo(base) -- the pivot is on the ground in the middle
+		for _, part in m:GetChildren() do -- straight into the map, so the counting of the loading screen stays right
+			part.Parent = parent
+		end
+		m:Destroy()
+	end
+end
+
+-- Out of the water (WaterConfig). Two lamps show where it is, client/Water.client lifts you onto it.
+local function seaLadder(origin: Vector3, p: any, level: number, parent: Instance)
+	local low = level - 4
+	local tall = math.ceil((p.top - low) / 2) * 2
+	local truss = Instance.new("TrussPart")
+	truss.Name = "SeaLadder"
+	truss.Style = Enum.Style.AlternatingSupports
+	truss.Anchored, truss.CanTouch, truss.CanQuery = true, false, false
+	truss.Material = M.Metal
+	truss.Color = Color3.fromHex("f2b632")
+	truss.Size = Vector3.new(2, tall, 2)
+	truss.Position = origin + Vector3.new(p.x, p.top - tall / 2, p.z)
+	truss:SetAttribute("Level", origin.Y + level)
+	truss:SetAttribute("Way", p.way)
+	truss.Parent = parent
+	for _, y in { level + 5, p.top + 1.1 } do
+		local buoy = Instance.new("Part")
+		buoy.Name = "SeaLamp"
+		buoy.Shape = Enum.PartType.Ball
+		buoy.Anchored, buoy.CanCollide, buoy.CanQuery, buoy.CanTouch, buoy.CastShadow = true, false, false, false, false
+		buoy.Size = Vector3.one * 0.9
+		buoy.Material, buoy.Color = M.Neon, Color3.fromHex("ff7a2e")
+		local side = Vector3.new(p.way.Z, 0, p.way.X)
+		buoy.Position = origin + Vector3.new(p.x, y, p.z) + side * 1.5
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromHex("ff8a3c"), 18, 1.4, false
+		light.Parent = buoy
+		buoy.Parent = parent
+	end
+end
+
+-- Server only. pieces: the finished meshes by model name (server/MapModels), plant: puts a tree (Lobby/Nature), dress: puts a texture on a plain block (server/MapLooks)
+function MapBuilder.build(index: number, pieces: { [string]: { MeshPart } }, plant: (Instance, string, CFrame, number, boolean?) -> (), dress: Dress?, props: Instance?): Model
 	local map, origin = MapData[index], MapBuilder.origin(index)
 	local place = Instance.new("Model")
 	place.Name = tostring(index)
@@ -187,7 +291,7 @@ function MapBuilder.build(index: number, pieces: { [string]: { MeshPart } }, pla
 		end
 	end
 	for _, p in map.Parts do
-		solid(origin, p, map).Parent = place
+		solid(origin, p, map, dress).Parent = place
 		breathe()
 	end
 	for _, p in map.Models do
@@ -208,6 +312,23 @@ function MapBuilder.build(index: number, pieces: { [string]: { MeshPart } }, pla
 	end
 	for _, p in map.Ladders do
 		ladder(origin, p, place)
+	end
+	for _, e in Extras[map.Name] or {} do
+		extra(origin, e, pieces, props, place)
+		breathe()
+	end
+	for _, p in Water.Ladders[map.Name] or {} do
+		seaLadder(origin, p, map.Water[1][5], place)
+	end
+	if map.Sea then -- nobody sinks through the sea
+		local w, wide = map.Water[1], Water.radius(index) * 2 + 60
+		local bed = Instance.new("Part")
+		bed.Name = "Seabed"
+		bed.Anchored, bed.CanTouch, bed.CastShadow = true, false, false
+		bed.Material, bed.Color = M.Slate, Color3.fromHex("0c1418")
+		bed.Size = Vector3.new(wide, 2, wide)
+		bed.Position = origin + Vector3.new(0, w[5] - w[6] - Water.Deep - 0.4, 0)
+		bed.Parent = place
 	end
 	for _, p in map.Lights do
 		lamp(origin, p, place)
@@ -333,6 +454,10 @@ function MapBuilder.water(index: number, on: boolean)
 	local origin = MapBuilder.origin(index)
 	for _, w in MapData[index].Water do -- middle x, z, width, depth, top, how deep
 		workspace.Terrain:FillBlock(CFrame.new(origin + Vector3.new(w[1], w[5] - w[6] / 2, w[2])), Vector3.new(w[3], w[6], w[4]), if on then M.Water else M.Air)
+	end
+	if MapData[index].Sea then -- deep enough to dive where people can be
+		local w, wide = MapData[index].Water[1], math.ceil(Water.radius(index) / 4) * 8 + 48
+		workspace.Terrain:FillBlock(CFrame.new(origin + Vector3.new(0, w[5] - w[6] - Water.Deep / 2, 0)), Vector3.new(wide, Water.Deep, wide), if on then M.Water else M.Air)
 	end
 	MapBuilder.ground(index, on)
 end

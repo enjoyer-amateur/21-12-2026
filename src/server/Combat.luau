@@ -118,6 +118,7 @@ end)
 local function walls(g: Match.Game): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
+	params.IgnoreWater = true -- water stops nobody: you can shoot into it, out of it and in it
 	params.FilterDescendantsInstances = { g.place :: Model, workspace.Terrain }
 	return params
 end

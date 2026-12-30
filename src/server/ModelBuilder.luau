@@ -53,8 +53,26 @@ function Builder.read(from: Instance): (buffer, any)
 	return EncodingService:DecompressBuffer(packed, Enum.CompressionAlgorithm.Zstd), index
 end
 
+-- How a map piece is painted over: gain = brighter, because its texture is grey. dirty = dark at the foot and stained (server/MapLooks)
+export type Tone = { gain: Vector3, dirty: boolean }
+local function paint(tone: Tone, positions: { Vector3 }, colors: { Color3 }, size: Vector3, foot: number)
+	local g = tone.gain
+	local dirt = tone.dirty and size.Y > 1.2
+	local reach = math.min(size.Y * 0.8, 4)
+	for i, c in colors do
+		local k = 1
+		if dirt then
+			local p = positions[i]
+			local up = foot + p.Y + size.Y / 2 -- how high over the ground
+			k = 0.6 + 0.4 * math.clamp(up / reach, 0, 1) ^ 0.7
+			k *= 1 - 0.2 * math.clamp(math.noise(p.X * 0.31, p.Y * 0.13, p.Z * 0.31) + 0.25, 0, 1) -- long stains
+		end
+		colors[i] = Color3.new(math.min(c.R * g.X * k, 1), math.min(c.G * g.Y * k, 1), math.min(c.B * g.Z * k, 1))
+	end
+end
+
 -- Clothes: every point has its own normal and colour. Numbers are stored as the difference to the one before.
-local function cloth(raw: buffer, row: any, mesh: EditableMesh)
+local function cloth(raw: buffer, row: any, mesh: EditableMesh, tone: Tone?)
 	local _, at, points, _, faces, _, size = table.unpack(row)
 	local function u16(count: number): { number }
 		local list, sum = table.create(count), 0
@@ -87,6 +105,9 @@ local function cloth(raw: buffer, row: any, mesh: EditableMesh)
 		local n = Vector3.new(signed(nx[i]), signed(ny[i]), signed(nz[i]))
 		directions[i] = if n.Magnitude > 0 then n.Unit else Vector3.yAxis
 		colors[i] = Color3.fromRGB(cr[i], cg[i], cb[i])
+	end
+	if tone then
+		paint(tone, positions, colors, size, row[6].Y - size.Y / 2)
 	end
 	local v = mesh:BatchAdd(Enum.MeshAttribute.Vertex, positions)
 	local n = mesh:BatchAdd(Enum.MeshAttribute.Normal, directions)
@@ -135,11 +156,11 @@ local function exact(name: string): boolean
 end
 
 -- precise: the piece is solid and needs its exact shape
-local function build(raw: buffer, row: any, precise: boolean?): MeshPart
+local function build(raw: buffer, row: any, precise: boolean?, tone: Tone?): MeshPart
 	local name, middle, size = row[1], row[6], row[7]
 	local mesh = AssetService:CreateEditableMesh()
 	if row[4] < 0 then
-		cloth(raw, row, mesh)
+		cloth(raw, row, mesh, tone)
 	else
 		plain(raw, row, mesh)
 	end

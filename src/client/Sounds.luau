@@ -7,7 +7,7 @@ local SoundService = game:GetService("SoundService")
 local player = Players.LocalPlayer
 local Sounds = {}
 
-type Entry = { ids: { number }, volume: number, speed: number?, far: number?, skip: number? }
+type Entry = { ids: { number }, volume: number, speed: number?, far: number?, skip: number?, near: number? }
 local LIST: { [string]: Entry } = {
 	blast = { ids = { 9114224354 }, volume = 1, speed = 1.35, far = 420 },
 	boom = { ids = { 9120769331 }, volume = 0.8, speed = 1.2, far = 420 },
@@ -46,6 +46,18 @@ local LIST: { [string]: Entry } = {
 	howl = { ids = { 9113286969 }, volume = 3 }, -- wind with a low howl
 	deep = { ids = { 9118747853 }, volume = 0.2 }, -- far rumble
 	creak = { ids = { 9114882891 }, volume = 0.45, speed = 0.8, far = 170 },
+	-- the storm in the background (Storm): recorded thunder, far artillery and explosions, played slower so they sound bigger
+	storm_crack = { ids = { 9126082854, 9126082657, 9126083085 }, volume = 1.3, speed = 0.7, near = 120, far = 1400 },
+	storm_roll = { ids = { 9113169264, 9113169435 }, volume = 0.85, speed = 0.85, near = 160, far = 1600 },
+	storm_boom = { ids = { 9120769331 }, volume = 0.32, speed = 0.62, near = 150, far = 1500 },
+	storm_fly = { ids = { 9120698415, 9120698185, 9120697823 }, volume = 0.45, speed = 0.8, near = 110, far = 900 },
+	storm_hit = { ids = { 9114224354 }, volume = 0.75, speed = 0.72, near = 120, far = 1400 },
+	storm_rocks = { ids = { 9114221261, 9114221443, 9114221327 }, volume = 0.6, speed = 0.75, near = 100, far = 900 },
+	-- water (Water, Bullet)
+	splash = { ids = { 9117822527 }, volume = 0.9, far = 160 },
+	swim = { ids = { 9120348233 }, volume = 0.6, far = 70 },
+	plop = { ids = { 9119481909 }, volume = 0.7, speed = 1.3, far = 140 },
+	under = { ids = { 9112752570 }, volume = 0.35, speed = 0.8 },
 	fire = { ids = { 150367086 }, volume = 0.45, far = 70 }, -- crackles as long as it burns
 }
 local function on(): boolean
@@ -59,7 +71,7 @@ local function new(name: string, parent: Instance): Sound
 	s.Volume = e.volume
 	s.PlaybackSpeed = (e.speed or 1) * (0.96 + math.random() * 0.08)
 	s.RollOffMode = Enum.RollOffMode.InverseTapered
-	s.RollOffMinDistance, s.RollOffMaxDistance = 12, e.far or 150
+	s.RollOffMinDistance, s.RollOffMaxDistance = e.near or 12, e.far or 150
 	s.Parent = parent
 	return s
 end
@@ -80,6 +92,19 @@ function Sounds.play(name: string, at: Vector3?)
 	s.TimePosition = LIST[name].skip or 0 -- silence at the start of the file
 	s:Play()
 	Debris:AddItem(s, 9)
+end
+-- Something big far away: long sounds, through its own group
+function Sounds.far(name: string, at: Vector3, group: SoundGroup)
+	if not on() then
+		return
+	end
+	local point = Instance.new("Attachment")
+	point.Position = at
+	point.Parent = workspace.Terrain
+	local s = new(name, point)
+	s.SoundGroup = group
+	s:Play()
+	Debris:AddItem(point, 26)
 end
 -- The hum of a flying bullet. parent: a part (you hear where it is) or nothing for your own.
 function Sounds.loop(name: string, parent: Instance?): Sound

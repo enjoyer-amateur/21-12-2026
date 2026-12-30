@@ -441,7 +441,7 @@ task.spawn(function()
 end)
 
 -- The sound of the wind: three recordings, each one plays twice, half its length apart, and one is always loud where the other
--- is silent. So you never hear a loop begin. It swells with the gusts and gets dull inside a house
+-- is silent. So you never hear a loop begin. It swells with the gusts and gets dull inside a house. Also on the maps, there it is quieter
 local group = Instance.new("SoundGroup")
 group.Name, group.Volume = "Wind", 0
 local dull = Instance.new("EqualizerSoundEffect")
@@ -464,7 +464,7 @@ for _, s in { { "wind", 2.8, 7.5 }, { "howl", 1.2, 4 }, { "deep", 0.1, 0.24 } } 
 end
 local loud, inside, nextCreak = 0, 0, os.clock() + 25
 local function hear(t: number, dt: number, gust: number, inLobby: boolean, eye: Vector3)
-	local goal = if inLobby and player:GetAttribute("Sounds") ~= false then 1.3 else 0
+	local goal = if player:GetAttribute("Sounds") == false or player:GetAttribute("Loading") then 0 elseif inLobby then 1.3 else 0.75 -- on the maps you have to hear steps and shots
 	loud += (goal - loud) * (1 - math.exp(-dt * 1.1)) -- comes and goes slowly
 	group.Volume = if loud < 0.003 then 0 else loud * (1 - 0.35 * inside)
 	dull.HighGain, dull.MidGain = -7 - 14 * inside, -2 - 5 * inside
@@ -474,7 +474,7 @@ local function hear(t: number, dt: number, gust: number, inLobby: boolean, eye: 
 			s.sound.Volume = (s.calm + (s.strong - s.calm) * gust) * math.sin(math.pi * s.sound.TimePosition / long) ^ 2
 		end
 	end
-	if inLobby and t > nextCreak then -- old iron, far away and quiet
+	if t > nextCreak then -- old iron, far away and quiet
 		nextCreak = t + 40 + math.random() * 50
 		local a = math.random() * 6.28
 		Sounds.play("creak", eye + v3(math.sin(a) * 70, 14, math.cos(a) * 70))
@@ -504,7 +504,12 @@ RunService.PreRender:Connect(function()
 		folder.Parent = if inLobby then workspace else nil
 	end
 	if not inLobby then
-		return
+		if t - slow > 0.3 then -- under a roof the wind gets dull
+			slow = t
+			local up = workspace:Raycast(eye, v3(0, 45, 0))
+			inside += ((if up and up.Instance.Name ~= "Crown" and up.Instance.Name ~= "Border" then 1 else 0) - inside) * 0.25
+		end
+		return -- the rest of the air on a map: client/MapAir
 	end
 	if t - slow > 0.3 then
 		slow = t

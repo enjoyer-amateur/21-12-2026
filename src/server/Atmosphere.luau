@@ -1,10 +1,9 @@
 --!strict
 -- Light and fog of the lobby THE ARCHIVE: dark, cold, thick fog, abandoned.
--- The fog is the plain fog of Lighting (from FogStart to FogEnd, exactly in FogColor). It only works while no Atmosphere is there,
--- so the Atmosphere of the maps waits in ReplicatedStorage.MapAir and client/Mood brings it out for a match.
+-- The fog is the plain fog of Lighting (from FogStart to FogEnd, exactly in FogColor). It only works while there is no Atmosphere.
+-- The maps have the same mood in their own colours: client/Mood.
 -- Too dark or too bright? Change LIGHT. Thicker or thinner? Change SIGHT.
 local Lighting = game:GetService("Lighting")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Atmosphere = {}
 
 local LIGHT = 1 -- 1 = as made, 1.3 = brighter, 0.8 = darker
@@ -54,9 +53,6 @@ function Atmosphere.apply()
 			old:Destroy()
 		end
 	end
-	local air = Instance.new("Atmosphere")
-	air.Name = "MapAir"
-	air.Parent = ReplicatedStorage
 	effect("BloomEffect", { Intensity = 0.3, Size = 28, Threshold = 1.35 })
 	effect("ColorCorrectionEffect", { Name = "Colours", Saturation = -0.1, Contrast = 0.08, TintColor = Color3.fromRGB(246, 245, 255) })
 	effect("SunRaysEffect", { Intensity = 0, Spread = 0.6 })

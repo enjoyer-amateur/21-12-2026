@@ -83,6 +83,11 @@ function ModelLib.rifle(id: string): Model
 	if s.glow then
 		put(m, piece("Rifle_" .. s.glow[1], s.glow[2], true))
 	end
+	for _, part in m:GetChildren() do -- used steel instead of smooth plastic (server/MapLooks)
+		if part.Name == "Rifle_Base_Metal" or part.Name == "Rifle_Base_Scope" then
+			ModelLib.coat(part :: BasePart, "MpSteel")
+		end
+	end
 	m.WorldPivot = CFrame.new(1.8, -0.1, 0)
 	return m
 end

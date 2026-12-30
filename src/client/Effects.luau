@@ -10,8 +10,9 @@ local Quality = require(script.Parent:WaitForChild("Quality"))
 local Effects = {}
 -- One number for all effects: 1 = everything as strong as it was made, 0.5 = half the particles and less shine
 Effects.Strength = 0.62
+Effects.chip = nil :: ((Vector3, Vector3, Color3) -> ())?
 local hex = Color3.fromHex
-local GRID = Enum.ParticleFlipbookLayout.Grid4x4
+local GRID, GRID8 = Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookLayout.Grid8x8
 
 local Textures = {
 	glow = { 6673021984 },
@@ -26,6 +27,12 @@ local Textures = {
 	leaf = { 6602413638 },
 	spiral = { 15249897265 },
 	lick = { 13145063652, GRID }, -- one anime flame that curls up and breaks apart
+	-- real ones, drawn from photos and simulations (client/Boom)
+	fireball = { 15194500627, GRID8 }, -- "Explosion 3": a fireball that turns into black smoke
+	puff = { 11799788138, GRID8 }, -- "S23": thick smoke that slowly falls apart
+	shock = { 13580367777, GRID }, -- "hdshockwave"
+	splash = { 14431663347, GRID }, -- "water splash vfx"
+	chunk = { 15553173363, GRID, 14 }, -- "Debris1": a stone that turns
 	flare = { 17612127081, Enum.ParticleFlipbookLayout.Grid2x2, 10 }, -- a big flame round a whole body
 	sides = { 88906848236437, GRID, 18 }, -- flame streaks left and right of a body
 } :: { [string]: { any } }
@@ -424,8 +431,10 @@ function Effects.wall(position: Vector3, normal: Vector3, id: string, dust: Colo
 	emitter(a, "hit", { Color = tones(l), Lifetime = NumberRange.new(0.18), Speed = NumberRange.new(0), Size = NumberSequence.new(0.8, 3), Transparency = fade(0.35, 0.3), ZOffset = 0.5 }):Emit(1)
 	emitter(a, "ring", { Color = tones(l), Lifetime = NumberRange.new(0.4), Speed = NumberRange.new(0.05), Size = NumberSequence.new(0.5, 5), Transparency = fade(0.5, 0.5), Orientation = Enum.ParticleOrientation.VelocityPerpendicular }):Emit(1)
 	emitter(a, "glow", { Color = tones(l), Lifetime = NumberRange.new(0.3, 0.6), Speed = NumberRange.new(10, 24), Drag = 3, Acceleration = Vector3.new(0, -40, 0), SpreadAngle = Vector2.new(60, 60), Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = NumberSequence.new(1.4), Rotation = NumberRange.new(0), Size = NumberSequence.new(0.28, 0), Transparency = NumberSequence.new(0.15, 0.7) }):Emit(14)
-	emitter(a, "smoke", { Color = ColorSequence.new(dust:Lerp(Color3.new(1, 1, 1), 0.45), dust), LightEmission = 0, LightInfluence = 0.7, Lifetime = NumberRange.new(0.8, 1.3), Speed = NumberRange.new(3, 8), Drag = 5, SpreadAngle = Vector2.new(55, 55), Size = NumberSequence.new(1, 3), Transparency = fade(0.5) }):Emit(6)
 	flash(a, l.main, 1.6, 12, 0.25)
+	if Effects.chip then -- dust, chips and a burnt spot (Boom)
+		Effects.chip(position, normal, dust)
+	end
 end
 
 -- Somebody was hit: bigger, brighter in colour, stars

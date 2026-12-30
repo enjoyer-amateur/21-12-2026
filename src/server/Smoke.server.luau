@@ -6,13 +6,15 @@ local TweenService = game:GetService("TweenService")
 
 local Smoke = require(ReplicatedStorage:WaitForChild("Shared").Maps.SmokeConfig)
 local Match = require(script.Parent.Match)
+local MapBuilder = require(ReplicatedStorage.Shared.Maps.MapBuilder)
+local Water = require(ReplicatedStorage.Shared.Maps.WaterConfig)
 require(script.Parent.Combat)
 local throw = ReplicatedStorage:WaitForChild("Combat"):WaitForChild("Smoke") :: RemoteEvent
 local smokes = Instance.new("Folder")
 smokes.Name = "Smokes"
 smokes.Parent = workspace
 
--- Solid white balls, so the smoke hides you on every graphics setting. Bullets fly through.
+-- Solid grey balls in the middle, so the smoke hides you on every graphics setting. The real smoke rolls round them (client/Boom.cloud). Bullets fly through.
 local function openSmoke(position: Vector3)
 	local cloud = Instance.new("Model")
 	cloud.Name = "Smoke"
@@ -28,7 +30,7 @@ local function openSmoke(position: Vector3)
 		ball.CanTouch = false
 		ball.CastShadow = false
 		ball.Material = Enum.Material.SmoothPlastic
-		ball.Color = Color3.fromRGB(205, 212, 220):Lerp(Color3.fromRGB(232, 236, 241), rng:NextNumber())
+		ball.Color = Color3.fromRGB(150, 155, 163):Lerp(Color3.fromRGB(172, 177, 184), rng:NextNumber())
 		local angle = i * 2.4
 		local reach = Smoke.Radius * 0.62 * math.sqrt(i / 14)
 		local size = rng:NextNumber(10, 13)
@@ -55,7 +57,8 @@ throw.OnServerEvent:Connect(function(player, direction)
 	if not character or not root or typeof(left) ~= "number" or left < 1 then
 		return
 	end
-	if not Match.fighting(player) or (player:GetAttribute("Jammed") or 0) > workspace:GetServerTimeNow() then
+	local g = Match.fighting(player)
+	if not g or (player:GetAttribute("Jammed") or 0) > workspace:GetServerTimeNow() then
 		return
 	end
 	if typeof(direction) ~= "Vector3" or direction ~= direction or direction.Magnitude < 0.5 or direction.Magnitude > 2 then
@@ -67,6 +70,11 @@ throw.OnServerEvent:Connect(function(player, direction)
 	params.FilterDescendantsInstances = { character, smokes }
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local position = root.Position + Vector3.new(0, 1.5, 0)
+	local origin = MapBuilder.origin(g.index)
+	local level = Water.level(g.index, position - origin)
+	if level then -- thrown by a swimmer: smoke can't open under water
+		position = Vector3.new(position.X, origin.Y + level + 0.5, position.Z)
+	end
 	local velocity = direction.Unit * Smoke.ThrowSpeed + Vector3.new(0, 18, 0)
 	local can = Instance.new("Part")
 	can.Name = "Grenade"
@@ -97,5 +105,7 @@ throw.OnServerEvent:Connect(function(player, direction)
 		can.CFrame = CFrame.new(position) * CFrame.Angles(flown * 9, 0, flown * 6)
 	end
 	can:Destroy()
-	openSmoke(position)
+	if g.phase == "Fight" then -- not into the next round
+		openSmoke(position)
+	end
 end)

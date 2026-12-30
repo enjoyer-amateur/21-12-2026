@@ -14,9 +14,13 @@ local Match = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mat
 local Lobby = require(ReplicatedStorage.Shared:WaitForChild("Lobby"):WaitForChild("LobbyConfig"))
 
 local ModelLib = require(ReplicatedStorage.Shared:WaitForChild("ModelLib"))
+local Boom = require(script.Parent:WaitForChild("Boom"))
 local Effects = require(script.Parent:WaitForChild("Effects"))
 local SkillFX = require(script.Parent:WaitForChild("SkillFX"))
 local Skills = require(ReplicatedStorage.Shared:WaitForChild("Skills"))
+local MapBuilder = require(ReplicatedStorage.Shared:WaitForChild("Maps"):WaitForChild("MapBuilder"))
+local Water = require(ReplicatedStorage.Shared.Maps:WaitForChild("WaterConfig"))
+local Smoke = require(ReplicatedStorage.Shared.Maps:WaitForChild("SmokeConfig"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Shot = require(script.Parent:WaitForChild("Shot"))
 local State = require(script.Parent:WaitForChild("UI"):WaitForChild("State"))
@@ -33,7 +37,7 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 local fog = Instance.new("Frame") -- inside smoke you see nothing either, so it's fair
 fog.Size = UDim2.fromScale(1, 1)
-fog.BackgroundColor3 = Color3.fromRGB(214, 220, 227)
+fog.BackgroundColor3 = Color3.fromRGB(122, 127, 135)
 fog.BorderSizePixel = 0
 fog.ZIndex = 0
 fog.BackgroundTransparency = 1
@@ -73,12 +77,31 @@ local function fell(dummy: Instance, id: string): string
 	return if found >= DUMMIES then "All found!" else "Hit! " .. found .. " / " .. DUMMIES
 end
 
+-- How high the surface is if this place is in the water, otherwise nil
+local function surface(at: Vector3): number?
+	local map = player:GetAttribute("Map") :: number?
+	if not map or #MapBuilder.Data[map].Water == 0 then
+		return nil
+	end
+	local origin = MapBuilder.origin(map)
+	local level = Water.inside(map, at - origin, origin)
+	return if level then origin.Y + level else nil
+end
+-- A bullet goes into the water or comes out of it
+local function dip(from: Vector3, to: Vector3, level: number)
+	local q = if math.abs(to.Y - from.Y) > 0.01 then math.clamp((level - from.Y) / (to.Y - from.Y), 0, 1) else 1
+	local at = from:Lerp(to, q)
+	Boom.splash(Vector3.new(at.X, level, at.Z), 0.42)
+	Sounds.play("plop", at)
+end
+
 -- The two side bullets of SPLIT. Here you only see them, the server decides what they hit (on the range we do).
 type Pellet = { model: Model, core: BasePart, at: Vector3, gone: boolean }
 local pellets: { Pellet } = {}
 local function sideBullets(from: Vector3, look: Vector3, id: string, training: boolean)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = true -- bullets fly into the water and out of it
 	local skip: { Instance } = { workspace:FindFirstChild("Smokes") :: any }
 	for _, p in Players:GetPlayers() do
 		if p.Character then
@@ -297,6 +320,7 @@ local function flyBullet(down: Vector3?, from: CFrame?): boolean
 	local lost = player:GetAttribute("BulletLost")
 	player:SetAttribute("SkillLeft", uses)
 	player:SetAttribute("Tank", full)
+	local level: number? = surface(position) -- in the water: slower, with bubbles
 	local rings: { [number]: boolean }, passed = {}, 0 -- training rings in the lobby
 	local training = player:GetAttribute("Map") == nil
 	local steering = 0.0009 * (player:GetAttribute("Steering") or 5)
@@ -317,6 +341,7 @@ local function flyBullet(down: Vector3?, from: CFrame?): boolean
 	bullet.PrimaryPart = core
 	bullet:PivotTo(CFrame.new(position) * CFrame.fromEulerAnglesYXZ(pitch, yaw, 0))
 	Effects.flight(core, id)
+	local bubbles = Effects.emitter(core, "ring", { Enabled = level ~= nil, Rate = 60, Color = ColorSequence.new(Color3.fromHex("e3f6fa")), LightEmission = 0.3, LightInfluence = 0.4, Lifetime = NumberRange.new(0.5, 1), Speed = NumberRange.new(0.5, 2.5), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, 4, 0), Size = NumberSequence.new(0.16, 0.4), Transparency = Effects.fade(0.4) })
 	hum = Sounds.loop("flight")
 	if not from then
 		Effects.muzzle(bullet:GetPivot() * CFrame.new(0, -0.2, -2), id)
@@ -326,6 +351,7 @@ local function flyBullet(down: Vector3?, from: CFrame?): boolean
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = true -- bullets fly into the water and out of it
 	local skip: { Instance } = { character, workspace:FindFirstChild("Smokes") :: any }
 	for _, other in Players:GetPlayers() do -- bodies are checked by hand (touches)
 		if other.Character then
@@ -374,7 +400,7 @@ local function flyBullet(down: Vector3?, from: CFrame?): boolean
 		spend(at, look)
 		local name = skill.id
 		if name == "blast" then
-			SkillFX.blast(at)
+			SkillFX.blast(at, surface(at))
 			Sounds.play("blast", at)
 			Sounds.play("boom", at)
 			local text = ""
@@ -448,7 +474,7 @@ local function flyBullet(down: Vector3?, from: CFrame?): boolean
 		pitch = math.clamp(pitch + math.clamp(-mouse.Y * steering, -limit, limit), -1.45, 1.45)
 		local boosting, braking = skill.boost and (boost:GetState() or Shot.held.Boost == true), brake:GetState() or Shot.held.Brake == true
 		local speed = if boosting then BOOST elseif braking then BRAKE else SPEED
-		speed *= skill.speed
+		speed *= skill.speed * (if level then Water.Slow else 1)
 		if hum then
 			hum.PlaybackSpeed += ((if boosting then 1.55 elseif braking then 0.75 else 1.05) - hum.PlaybackSpeed) * math.min(1, dt * 5)
 		end
@@ -524,6 +550,12 @@ local function flyBullet(down: Vector3?, from: CFrame?): boolean
 				end
 			end
 		end
+		local now = surface(position + step)
+		if (now ~= nil) ~= (level ~= nil) then
+			dip(position, position + step, (now or level) :: number)
+			bubbles.Enabled = now ~= nil
+		end
+		level = now
 		position += step
 		if not training and os.clock() - sent > 1 / 18 then
 			sent = os.clock()
@@ -591,7 +623,7 @@ end)
 placeDummies()
 
 -- The bullets of the other players -----------------------------------------------------
-type Ghost = { model: Model, core: BasePart, at: Vector3, look: Vector3, goal: Vector3, id: string, heard: number, hidden: boolean, hum: Sound, near: boolean }
+type Ghost = { level: number?, model: Model, core: BasePart, at: Vector3, look: Vector3, goal: Vector3, id: string, heard: number, hidden: boolean, hum: Sound, near: boolean }
 local ghosts: { [Player]: Ghost } = {}
 local function gone(who: Player, at: Vector3?)
 	local g = ghosts[who]
@@ -650,7 +682,13 @@ RunService.PreRender:Connect(function(dt)
 		end
 		-- fly on between two messages, then slide to where it really is
 		g.goal += g.look * SPEED * dt
+		local last = g.at
 		g.at = g.at:Lerp(g.goal, 1 - math.exp(-dt * 14))
+		local level = surface(g.at)
+		if (level ~= nil) ~= (g.level ~= nil) then
+			dip(last, g.at, (level or g.level) :: number)
+		end
+		g.level = level
 		local cf = CFrame.lookAlong(g.at, g.look)
 		g.model:PivotTo(cf * CFrame.Angles(0, 0, os.clock() * 9 % 6.283))
 		Shot.ghosts[who] = cf
@@ -709,7 +747,7 @@ remotes.Skill.OnClientEvent:Connect(function(who: Player, kind: string, at: Vect
 			player:SetAttribute("Shout", if list and #list > 0 then #list .. " found" else "Nobody here")
 		end
 	elseif kind == "blast" and not own then
-		SkillFX.blast(at)
+		SkillFX.blast(at, surface(at))
 		Sounds.play("blast", at)
 		Sounds.play("boom", at)
 	elseif kind == "shock" then
@@ -737,6 +775,7 @@ task.spawn(function()
 		local center = cloud:GetAttribute("Center")
 		if typeof(center) == "Vector3" then
 			Sounds.play("smoke", center)
+			Boom.cloud(center, Smoke.Radius, Smoke.Duration)
 		end
 	end)
 end)

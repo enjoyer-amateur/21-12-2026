@@ -243,6 +243,7 @@ local function trigger()
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { player.Character :: any }
 	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = true -- you can shoot while you swim
 	local wall = workspace:Raycast(look.Position, look.LookVector * 3, params)
 	local start = look + look.LookVector * (if wall then math.max(wall.Distance - 0.6, 0) else 2.4)
 	Shot.fly(start)

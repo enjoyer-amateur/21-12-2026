@@ -1,5 +1,5 @@
 --!strict
--- The wind of the lobby. One slow breath for everything: cloth, ivy, trees, chains, fog, leaves and the sound (client/LobbyLife).
+-- The wind of the lobby and of the maps. One slow breath for everything: cloth, ivy, trees, chains, fog, leaves and the sound (client/LobbyLife, client/MapAir).
 -- Slight on purpose. Everything asks the same gust, so it all moves together and never jumps.
 local Wind = {}
 

@@ -3,6 +3,7 @@
 local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Boom = require(script.Parent.Boom)
 local Effects = require(script.Parent.Effects)
 local Skills = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Skills"))
 local emitter, fade = Effects.emitter, Effects.fade
@@ -75,19 +76,18 @@ function SkillFX.shake(at: Vector3, reach: number, power: number)
 	end)
 end
 
-local FIRE = three(hex("fff3c0"), hex("ff9a2e"), hex("c22a12"))
-function SkillFX.blast(at: Vector3)
+-- in: the bullet exploded in the water, this high is its surface
+function SkillFX.blast(at: Vector3, surface: number?)
 	local wide = Skills.BlastRadius
-	local _, a = point(CFrame.new(at), 3.2)
-	ball(at, hex("fff0c0"), 1, wide * 0.8, 0.22, Enum.Material.Neon, 0.25)
-	ball(at, hex("ff9a3c"), 3, wide * 2, 0.55, Enum.Material.ForceField, 0)
-	emitter(a, "lick", { Color = FIRE, LightEmission = 0.9, Brightness = 1.8, Lifetime = NumberRange.new(0.4, 0.85), Speed = NumberRange.new(6, 30), Drag = 4, Acceleration = Vector3.new(0, 10, 0), SpreadAngle = Vector2.new(180, 180), Rotation = NumberRange.new(-40, 40), RotSpeed = NumberRange.new(-90, 90), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(0.3, 6.5), NumberSequenceKeypoint.new(1, 2.5) }), Transparency = fade(0.1, 0.2), ZOffset = 0.5 }):Emit(34)
-	emitter(a, "hit", { Color = FIRE, LightEmission = 1, Lifetime = NumberRange.new(0.22), Speed = NumberRange.new(0), Size = NumberSequence.new(4, 10), Transparency = fade(0.2, 0.2), ZOffset = 2 }):Emit(2)
-	emitter(a, "smoke", { Color = ColorSequence.new(hex("6b6058"), hex("2e2b2b")), LightEmission = 0, LightInfluence = 0.8, Lifetime = NumberRange.new(1.1, 2), Speed = NumberRange.new(4, 18), Drag = 4, Acceleration = Vector3.new(0, 5, 0), SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(4, 9), Transparency = fade(0.45, 0.8), ZOffset = -1 }):Emit(16)
-	ring(a, FIRE, 2, 10, 0.4)
-	sparks(a, FIRE, 40, 60, 0.6)
-	light(a, hex("ffa64d"), 4, 40, 0.5)
-	SkillFX.shake(at, 130, 1)
+	ball(at, hex("ff9a3c"), 3, wide * 2, 0.45, Enum.Material.ForceField, 0.2) -- how far it reaches
+	local params = RaycastParams.new()
+	params.IgnoreWater = true
+	local floor = workspace:Raycast(at + Vector3.new(0, 1, 0), Vector3.new(0, -7, 0), params)
+	Boom.explosion(at, 0.72, { ground = if floor and floor.Normal.Y > 0.6 and not surface then floor.Normal else nil })
+	if surface then
+		Boom.splash(Vector3.new(at.X, surface, at.Z), 2.6)
+	end
+	SkillFX.shake(at, 130, 1.15)
 end
 
 local GOLD = three(hex("fffbe0"), hex("ffd24a"), hex("ff8a00"))
